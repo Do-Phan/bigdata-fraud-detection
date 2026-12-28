@@ -1,0 +1,344 @@
+\chapter{PHÂN TÍCH HỆ THỐNG}
+
+\section{PIPELINE ĐỀ XUẤT}
+
+\subsection{Kiến trúc tổng thể và luồng dữ liệu}
+Hệ thống được thiết kế theo kiến trúc bốn tầng tách biệt trách nhiệm: (1) Tầng lưu trữ hướng tài liệu trên \textbf{MongoDB Atlas M0}, (2) Tầng xử lý phân tán, làm sạch dữ liệu (\textit{Data Repair}) và học máy bằng \textbf{PySpark} trên Google Colab, (3) Tầng kiểm toán thống kê và trực quan hóa độc lập bằng \textbf{ngôn ngữ R}, và (4) Tầng ứng dụng Prototype gồm \textbf{FastAPI Backend} và giao diện \textbf{Streamlit}. Kiến trúc tổng thể được minh họa tại Hình~\ref{fig:architecture} và phân rã trách nhiệm tại Bảng~\ref{tab:arch_components}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={rectangle, rounded corners=4pt, draw=blue!55!black, fill=blue!6, thick, minimum width=3.2cm, minimum height=1.3cm, align=center, font=\small},
+  db/.style={cylinder, shape border rotate=90, aspect=0.22, draw=teal!60!black, fill=teal!8, thick, minimum width=3.1cm, minimum height=1.35cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=2.4mm]}, thick, color=black!80},
+  lbl/.style={font=\scriptsize, align=center}
+]
+  \node[box] (rawdata) at (0,0) {Dữ liệu gốc\\(IEEE-CIS CSV)};
+  \node[db]  (mongo)   at (5.6,0) {MongoDB Atlas\\(\texttt{raw\_transactions})};
+  \node[box] (spark)   at (11.8,0) {PySpark Pipeline\\(Repair M0--M5 + 5 ML)};
+  \node[db]  (mongoclean) at (18.2,0) {MongoDB Atlas\\(\texttt{repaired\_transactions}\\+ \texttt{review\_audit\_logs})};
+
+  \node[box, fill=purple!6, draw=purple!60!black, minimum width=3.8cm] (rstat) at (5.6,-3.3) {Kiểm định R\\(Mann--Whitney, $\chi^2$,\\KS, Kruskal, Cramér's V)};
+  \node[box, fill=green!7, draw=green!55!black, minimum width=3.5cm] (ui) at (11.8,-3.3) {Streamlit Prototype\\(Tra cứu \& Audit)};
+  \node[box, fill=orange!8, draw=orange!65!black, minimum width=3.2cm] (api) at (18.2,-3.3) {FastAPI Backend\\(REST Endpoints)};
+
+  \draw[arrow] (rawdata) -- node[above, lbl]{Batch\\ETL} (mongo);
+  \draw[arrow] (mongo) -- node[above, lbl]{Spark\\Connector} (spark);
+  \draw[arrow] (spark) -- node[above, lbl]{Top 30k\\rủi ro} (mongoclean);
+  \draw[arrow] (spark.south) -- ++(0,-0.75) -| node[pos=0.25, above, lbl]{CSV tổng hợp} (rstat.north);
+  \draw[arrow] (mongoclean.south) -- node[right, lbl]{PyMongo\\CRUD} (api.north);
+  \draw[arrow] ([yshift=4pt]api.west) -- node[above, lbl]{JSON/HTTP} ([yshift=4pt]ui.east);
+  \draw[arrow] ([yshift=-4pt]ui.east) -- node[below, lbl]{Review / Query} ([yshift=-4pt]api.west);
+\end{tikzpicture}%
+}
+\caption{Kiến trúc tổng thể bốn tầng và luồng dữ liệu khép kín của hệ thống đề xuất.}
+\label{fig:architecture}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Phân rã các thành phần lưu trữ, xử lý và ứng dụng trong hệ thống.}
+\label{tab:arch_components}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{L{3.2cm} L{4.2cm} L{7.6cm}}
+\toprule
+\textbf{Thành phần} & \textbf{Công nghệ} & \textbf{Nhiệm vụ chính} \\
+\midrule
+ETL Ingestion & Python, PyMongo (\texttt{insert\_many}) & Hợp nhất 48 trường lõi, đóng gói BSON lồng nhau (bỏ khóa rỗng) nạp theo lô 5.000 docs lên Atlas. \\
+Kho dữ liệu NoSQL & MongoDB Atlas M0 (WiredTiger) & Lưu \texttt{raw\_transactions} (590.540 docs), \texttt{repaired\_transactions} (30.000 docs), \texttt{review\_audit\_logs}. \\
+Xử lý phân tán \& Repair & PySpark 3.5.1 + Spark Connector 10.4.0 & Đọc song song với \texttt{RAW\_SCHEMA}, sửa lỗi 5 bước (M0--M5), đánh giá nội tại và huấn luyện phân tán. \\
+Kiểm toán thống kê & Ngôn ngữ R 4.x (\texttt{dplyr}, \texttt{ggplot2}) & Kiểm định giả thuyết, đo độ lớn hiệu ứng Cramér's V, tương quan Spearman, xuất 9 biểu đồ 300 DPI. \\
+Dịch vụ API & FastAPI v2 + Pydantic v2 & Cung cấp 10 REST endpoints lọc/phân trang, so sánh trước/sau sửa, sandbox trực tiếp, ngưỡng chi phí, kiểm duyệt và audit log. \\
+Giao diện vận hành & Streamlit Pro (5 Tabs + Altair) & Trực quan hóa KPI/Altair, lọc theo \texttt{fraud\_score}, so sánh diff \texttt{raw}/\texttt{repaired}, mô phỏng Sandbox và tra cứu audit log. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Thiết kế lưu trữ MongoDB Atlas, chiến lược chỉ mục và từ điển dữ liệu}
+
+\subsubsection{Thiết kế 3 collection và tối ưu dung lượng Atlas M0}
+Toàn bộ dữ liệu trong cơ sở dữ liệu \texttt{bigdata\_fraud} được tổ chức thành ba collection tách biệt để bảo toàn dữ liệu gốc cho kiểm toán lại (\textit{reproducibility}) đồng thời cô lập dữ liệu vận hành:
+\begin{itemize}
+  \item \textbf{\texttt{raw\_transactions}:} Lưu trọn vẹn 590.540 giao dịch thô dưới dạng document BSON gồm 5 trường gốc (\texttt{TransactionID}, \texttt{isFraud}, \texttt{TransactionDT}, \texttt{TransactionAmt}, \texttt{ProductCD}) và 7 sub-document (\texttt{card}, \texttt{billing}, \texttt{email}, \texttt{counts}, \texttt{deltas}, \texttt{matches}, \texttt{identity}). Các khóa mang giá trị \texttt{NaN} được loại bỏ trước khi đóng gói BSON nên không tốn dung lượng cho các trường khuyết 75\%--99\%. Kết quả đo thực tế qua \texttt{collStats}: \textbf{318,39~MB} dữ liệu logic, nén WiredTiger trên đĩa còn \textbf{81,97~MB} cùng \textbf{33,58~MB} cho 5 chỉ mục B-Tree (gồm \texttt{\_id} và 4 chỉ mục tùy biến).
+  \item \textbf{\texttt{repaired\_transactions}:} Lưu \textbf{Top 30.000} giao dịch có xác suất gian lận cao nhất theo mô hình \texttt{GBTClassifier} (chiếm \textbf{10,76~MB} logic, \textbf{3,65~MB} nén + \textbf{2,54~MB} cho 7 chỉ mục), đi kèm đầy đủ siêu dữ liệu phục vụ giải thích: \texttt{missing\_count}, mảng vết sửa không rỗng \texttt{repair\_flags}, \texttt{fraud\_score}, \texttt{risk\_level} (\texttt{high/medium/low}), \texttt{review\_status}, \texttt{reviewer}, \texttt{reviewed\_at} và \texttt{reviewer\_note}. Chiến lược giới hạn Top 30.000 giao dịch rủi ro giữ tổng cơ sở dữ liệu \texttt{bigdata\_fraud} ở mức \textbf{121,76~MB} (23,8\% hạn mức 512~MB của Atlas M0, kể cả khi dùng chung với \texttt{sample\_mflix}) mà vẫn vượt số ca gian lận thực tế của cả tập (20.663 ca).
+  \item \textbf{\texttt{review\_audit\_logs}:} Ghi nhật ký bất biến theo mô hình \textit{append-only} mỗi khi chuyên viên cập nhật trạng thái kiểm duyệt (\texttt{TransactionID}, \texttt{previous\_status}, \texttt{new\_status}, \texttt{reviewer}, \texttt{note}, \texttt{updated\_at}), được đánh chỉ mục theo \texttt{updated\_at (DESC)} và \texttt{TransactionID (ASC)}.
+\end{itemize}
+
+\subsubsection{Chiến lược đánh chỉ mục B-Tree}
+Bảng~\ref{tab:mongo_indexes} liệt kê danh sách các chỉ mục được thiết lập nhằm tối ưu đồng thời hai nhóm truy vấn: lọc theo khóa thời gian/sản phẩm khi đọc phân tán từ Spark và tra cứu tức thì theo mã giao dịch hoặc thứ tự rủi ro giảm dần trên Prototype.
+
+\begin{table}[htbp]
+\centering
+\caption{Thiết kế chỉ mục B-Tree cho ba collection trên MongoDB Atlas.}
+\label{tab:mongo_indexes}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{L{4.5cm} L{3.8cm} L{2.1cm} L{4.6cm}}
+\toprule
+\textbf{Collection} & \textbf{Trường chỉ mục} & \textbf{Tính chất} & \textbf{Mục đích tối ưu} \\
+\midrule
+\texttt{raw\_transactions} & \texttt{TransactionID (ASC)} & Unique & Tra cứu điểm $O(\log N)$ và đảm bảo không trùng khóa chính. \\
+\texttt{raw\_transactions} & \texttt{isFraud (ASC)} & Non-unique & Tăng tốc đếm phân bố nhãn và thống kê Aggregation. \\
+\texttt{raw\_transactions} & \texttt{ProductCD (ASC)} & Non-unique & Đẩy bộ lọc phân khúc sản phẩm xuống mức tầng lưu trữ. \\
+\texttt{raw\_transactions} & \texttt{TransactionDT (ASC)} & Non-unique & Phục vụ cắt tập train/test theo lát cắt thời gian 80/20. \\
+\texttt{repaired\_transactions} & \texttt{TransactionID (ASC)} & Unique & Tra cứu chi tiết, so sánh raw/repaired và cập nhật kiểm duyệt tức thì. \\
+\texttt{repaired\_transactions} & \texttt{fraud\_score (DESC)} & Non-unique & Sắp xếp trực tiếp Top giao dịch rủi ro cao không cần sort trong RAM. \\
+\texttt{repaired\_transactions} & \texttt{risk\_level}, \texttt{review\_status}, \texttt{ProductCD}, \texttt{missing\_count} & Non-unique & Tăng tốc bộ lọc đa chiều và gom nhóm \texttt{\$group} trong \texttt{/stats/overview}. \\
+\texttt{review\_audit\_logs} & \texttt{updated\_at (DESC)}, \texttt{TransactionID (ASC)} & Non-unique & Đọc nhật ký kiểm duyệt mới nhất trước và lọc lịch sử theo mã giao dịch. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsubsection{Từ điển dữ liệu các nhóm thuộc tính lõi}
+Dựa trên kết quả phân tích 590.540 giao dịch thô, 48 trường lõi (gồm khóa chính \texttt{TransactionID} và 47 thuộc tính) được phân nhóm và mô tả tỷ lệ khuyết thiếu thực tế tại Bảng~\ref{tab:data_dict_summary} (bảng chi tiết từng cột được trình bày ở Phụ lục~A).
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp nhóm trường lõi và tỷ lệ khuyết thiếu thực tế trên toàn tập ($N = 590.540$).}
+\label{tab:data_dict_summary}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{L{3.2cm} L{4.5cm} L{2.5cm} L{4.8cm}}
+\toprule
+\textbf{Sub-document / Nhóm} & \textbf{Các trường đại diện} & \textbf{Tỷ lệ khuyết (\%)} & \textbf{Đặc điểm \& Phương án sửa} \\
+\midrule
+Gốc (Root) & \texttt{TransactionID}, \texttt{isFraud}, \texttt{TransactionDT}, \texttt{TransactionAmt}, \texttt{ProductCD} & 0,00\% & Khóa/nhãn chuẩn; xử lý ngoại lệ \texttt{TransactionAmt} $\le 0$ hoặc $> P_{99{,}9}$. \\
+\texttt{card} & \texttt{card1}--\texttt{card6} & 0,00\% -- 1,51\% & Điền \texttt{"missing"} cho \texttt{card4/6}; điền trung vị nhóm cho \texttt{card2/3/5}. \\
+\texttt{billing} & \texttt{addr1}, \texttt{addr2}, \texttt{dist1}, \texttt{dist2} & 11,13\% -- 93,63\% & \texttt{dist1} khuyết 59,65\% (100\% ở \texttt{C/H/R/S}); gắn thêm cờ \texttt{is\_miss\_dist1}, \texttt{is\_miss\_addr1}. \\
+\texttt{email} & \texttt{P\_emaildomain}, \texttt{R\_emaildomain} & 15,99\% -- 76,75\% & Chuẩn hóa chữ thường, gộp \texttt{googlemail.com} $\rightarrow$ \texttt{gmail.com}, gắn nhãn \texttt{"unknown"}. \\
+\texttt{counts} (\texttt{C*}) & \texttt{C1, C2, C4, C6, C8, C13, C14} & 0,00\% & Đặc trưng tần suất đếm thực thể liên kết; chuẩn hóa ép kiểu \texttt{double}. \\
+\texttt{deltas} (\texttt{D*}) & \texttt{D1, D2, D3, D4, D10, D15} & 0,21\% -- 47,55\% & Chứa giá trị âm thực tế (\texttt{D4} min $-122$, \texttt{D15} min $-83$); sửa giá trị âm về $0$ và điền nhóm. \\
+\texttt{matches} (\texttt{M*}) & \texttt{M1, M2, M3, M4, M6} & 28,68\% -- 47,66\% & Biến cờ đối khớp chuỗi; điền nhãn \texttt{"missing"} khi vắng mặt. \\
+\texttt{identity} & \texttt{DeviceType}, \texttt{DeviceInfo}, \texttt{id\_12..id\_38} & 75,58\% -- 99,12\% & Chỉ có ở 144.233 docs; chuẩn hóa họ OS/Browser (\texttt{os\_family}, \texttt{browser\_family}) + \texttt{is\_miss\_id30}. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Thuật toán Data Repair đa mức (M0--M5) và chấm điểm}
+
+Để đánh giá định lượng đóng góp của từng tầng làm sạch dữ liệu (phục vụ Nghiên cứu lược bỏ \textit{Ablation Study} ở Chương 4), quy trình làm sạch được cấu trúc thành năm bước nối tiếp tạo nên sáu cấu hình từ \textbf{M0} đến \textbf{M5}:
+\begin{itemize}
+  \item \textbf{M0 (Raw/Naive Baseline):} Chỉ ép kiểu số, giữ nguyên chuỗi thô chưa chuẩn hóa, thay thế giá trị thiếu bằng 0 hoặc \texttt{"missing"}.
+  \item \textbf{M1 (+Deduplication \& Canonicalization):} Khử trùng lặp theo \texttt{TransactionID}; chuẩn hóa miền email và ánh xạ \texttt{id\_30}, \texttt{id\_31} về các họ chuẩn (\texttt{Windows}, \texttt{iOS}, \texttt{Android}, \texttt{macOS}, \texttt{Chrome}, \texttt{Safari}, \texttt{Firefox}, \texttt{Edge}).
+  \item \textbf{M2 (+Outlier \& Range Repair):} Chuyển mọi độ trễ âm \texttt{D* < 0} về $0$; xử lý \texttt{TransactionAmt <= 0} như dữ liệu lỗi để điền bằng trung vị dương hợp lệ theo nhóm \texttt{(ProductCD, card4)}; cắt ngưỡng trên tại phân vị $P_{99{,}9}$ theo từng \texttt{ProductCD} kèm cờ \texttt{clip\_amt}.
+  \item \textbf{M3 (+Conditional Group Imputation):} Chuẩn hóa mọi \texttt{IEEE-754 Double.NaN} sang \texttt{SQL NULL}, tính trung vị theo cặp \texttt{(ProductCD, card4)} bằng phép gom nhóm \texttt{groupBy + join} (dự phòng trung vị toàn cục) cho 13 biến số lõi.
+  \item \textbf{M4 (+Aggregate Missingness Feature):} Bổ sung đặc trưng đếm tổng số trường bị khuyết trước khi sửa (\texttt{missing\_count}) nhằm bảo toàn tín hiệu hành vi ẩn.
+  \item \textbf{M5 (+Per-Column Missingness Indicators):} Mở rộng thêm năm biến chỉ báo nhị phân cho các cột có cơ chế khuyết cấu trúc mạnh (\texttt{is\_miss\_dist1}, \texttt{is\_miss\_addr1}, \texttt{is\_miss\_id30}, \texttt{is\_miss\_card2}, \texttt{is\_miss\_D15}), khắc phục hoàn toàn hiện tượng suy giảm độ chính xác trên mô hình tuyến tính và rừng ngẫu nhiên mà CleanML \cite{li2021cleanml} từng cảnh báo.
+\end{itemize}
+
+Chi tiết logic thực thi của hai quy trình cốt lõi được trình bày trong Thuật toán~1 (Bảng~\ref{tab:alg_repair}) và Thuật toán~2 (Bảng~\ref{tab:alg_review}). Đồng thời, Bảng~\ref{tab:dq_rules} ánh xạ đầy đủ sáu chiều chất lượng dữ liệu của Chu và cộng sự \cite{chu2016data} sang từng quy tắc sửa lỗi cụ thể và tiêu chí kiểm chứng định lượng.
+
+\begin{table}[htbp]
+\centering
+\caption{Ánh xạ sáu chiều chất lượng dữ liệu sang quy tắc sửa lỗi M1--M5 và độ đo kiểm chứng.}
+\label{tab:dq_rules}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{L{2.7cm} L{3.0cm} L{5.3cm} L{4.0cm}}
+\toprule
+\textbf{Chiều chất lượng} & \textbf{Cột áp dụng} & \textbf{Quy tắc phát hiện \& Sửa lỗi (M1--M5)} & \textbf{Độ đo kiểm chứng} \\
+\midrule
+Tính duy nhất (\textit{Uniqueness}) & \texttt{TransactionID} & M1: Khử trùng lặp bằng \texttt{dropDuplicates(\allowbreak["TransactionID"])} và áp Unique Index trên MongoDB. & $F_1$ khử trùng lặp trên lát cắt bơm lỗi 5\% ($F_1 = 1{,}0000$). \\
+Tính nhất quán (\textit{Consistency}) & \texttt{id\_30}, \texttt{id\_31}, \texttt{P\_emaildomain} & M1: Chuyển chữ thường, gộp bí danh (\texttt{googlemail} $\rightarrow$ \texttt{gmail}), ánh xạ OS/Browser về họ chuẩn. & Độ chính xác chuẩn hóa chuỗi bơm lỗi 10\% ($100{,}00\%$). \\
+Tính hợp lệ (\textit{Validity}) & \texttt{D1..D15}, \texttt{TransactionAmt} & M2: Ép mọi \texttt{D* < 0} về 0; thay \texttt{TransactionAmt <= 0} bằng trung vị dương nhóm; cắt trần $P_{99{,}9}$. & Số cờ \texttt{fix\_invalid\_amt}, \texttt{clip\_amt}; KS-test $p$-value. \\
+Tính đầy đủ (\textit{Completeness}) & 13 biến số lõi, biến phân loại & M3--M5: Chuyển \texttt{Double.NaN} $\rightarrow$ \texttt{NULL}; điền trung vị theo \texttt{(ProductCD, card4)}; giữ \texttt{missing\_count} và 5 cờ \texttt{is\_miss\_*}. & MAE/RMSE trên lát cắt bơm lỗi 10\%; KS-test bảo toàn phân phối. \\
+Tính chính xác (\textit{Accuracy}) & Toàn bộ đặc trưng sau sửa & Đánh giá gián tiếp thông qua năng lực dự báo gian lận và độ hiệu chuẩn xác suất của mô hình học máy. & PR-AUC, ROC-AUC, Brier Score, Ablation M0--M5 \& Bootstrap CI. \\
+Tính kịp thời (\textit{Timeliness}) & \texttt{TransactionDT}, \texttt{reviewed\_at} & Chia tập huấn luyện/kiểm thử theo lát cắt thời gian 80/20 tránh rò rỉ tương lai; ghi dấu UTC ISO-8601 khi kiểm duyệt. & Độ trễ truy vấn Atlas (\texttt{ms}), thông lượng PySpark (\textit{rows/s}). \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Thuật toán 1: Quy trình Data Repair 5 bước có lưu vết trên PySpark.}
+\label{tab:alg_repair}
+\small
+\begin{tabular}{p{14.6cm}}
+\toprule
+\textbf{Đầu vào:} Spark DataFrame $\mathcal{D}_{\text{raw}}$ đọc từ MongoDB Atlas bằng \texttt{RAW\_SCHEMA}. \\
+\textbf{Đầu ra:} DataFrame sạch $\mathcal{D}_{\text{rep}}$ kèm \texttt{missing\_count}, \texttt{repair\_flags} và 5 cờ \texttt{is\_miss\_*}. \\
+\midrule
+\begin{minipage}[t]{14.2cm}
+\raggedright
+\begin{enumerate}
+  \item \textbf{Chuẩn hóa NaN \& Ghi nhận khuyết:} Với mọi cột số $c \in \mathcal{C}_{\text{num}} \cup \{\text{TransactionAmt}\}$, chuyển \texttt{isnan(c)} $\rightarrow$ \texttt{NULL}; tính các cờ \texttt{is\_miss\_*} và \texttt{missing\_count}.
+  \item \textbf{Khử trùng \& Chuẩn hóa chuỗi (M1):} Thực thi \texttt{dropDuplicates(["TransactionID"])}; chuẩn hóa \texttt{P\_emaildomain\_clean}, trích xuất \texttt{os\_family} từ \texttt{id\_30} và \texttt{browser\_family} từ \texttt{id\_31}.
+  \item \textbf{Sửa ngoại lệ miền giá trị (M2):} Đặt \texttt{D* = max(0, D*)}; chuyển \texttt{TransactionAmt <= 0} sang \texttt{NULL} (cờ \texttt{fix\_invalid\_amt}), điền bằng trung vị dương theo nhóm \texttt{(ProductCD, card4)}, sau đó cắt ngưỡng trên $P_{99{,}9}(\text{ProductCD})$ (cờ \texttt{clip\_amt}).
+  \item \textbf{Điền khuyết có điều kiện (M3):} Gán \texttt{"missing"} cho biến phân loại rỗng; tính bảng trung vị $M_{g,c}$ theo \texttt{(ProductCD, card4)} bằng \texttt{groupBy().agg(percentile\_approx)} rồi \texttt{join} điền khuyết (dự phòng trung vị toàn cục).
+  \item \textbf{Đóng gói siêu dữ liệu vết sửa:} Tạo mảng \texttt{repair\_flags} ghi nhận các tác vụ đã áp dụng trên từng bản ghi và trả về $\mathcal{D}_{\text{rep}}$.
+\end{enumerate}
+\end{minipage} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Thuật toán 2: Quy trình xác thực và cập nhật kiểm duyệt ngoại lệ trong FastAPI.}
+\label{tab:alg_review}
+\small
+\begin{tabular}{p{14.6cm}}
+\toprule
+\textbf{Đầu vào:} Mã \texttt{transaction\_id} và đối tượng \texttt{ReviewRequest(new\_status, reviewer, note)}. \\
+\textbf{Đầu ra:} Phản hồi HTTP 200 OK hoặc ngoại lệ HTTP 422 / 404; nhật ký mới trong \texttt{review\_audit\_logs}. \\
+\midrule
+\begin{minipage}[t]{14.2cm}
+\raggedright
+\begin{enumerate}
+  \item Pydantic kiểm tra \texttt{new\_status} thuộc tập hợp lệ \{\texttt{confirmed\_fraud}, \texttt{false\_positive}, \texttt{needs\_review}\} và độ dài trường \texttt{reviewer}, \texttt{note}; nếu vi phạm trả ngay mã lỗi \textbf{HTTP 422}.
+  \item Truy vấn \texttt{find\_one(\{"TransactionID": transaction\_id\})} trên \texttt{repaired\_transactions}; nếu không tồn tại trả về \textbf{HTTP 404}.
+  \item Lưu giữ \texttt{previous\_status}, lấy dấu thời gian UTC ISO-8601 \texttt{now\_iso}.
+  \item Thực hiện \texttt{update\_one} cập nhật \texttt{review\_status}, \texttt{reviewed\_at}, \texttt{reviewer\_note} trên \texttt{repaired\_transactions}.
+  \item Thực hiện \texttt{insert\_one} bản ghi bất biến vào \texttt{review\_audit\_logs} và trả về JSON xác nhận \textbf{HTTP 200}.
+\end{enumerate}
+\end{minipage} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Thiết kế REST API và giao diện Prototype}
+
+Hệ thống Prototype được xây dựng thành \textbf{10 REST API endpoints} trên FastAPI v2 (Bảng~\ref{tab:api_endpoints}) kết nối với giao diện \textbf{5 tab} trên Streamlit Pro:
+\begin{itemize}
+  \item \textbf{Tab 1 -- Tổng quan \& Thư viện Biểu đồ:} Hiển thị 4 thẻ KPI trực tiếp từ MongoDB Atlas, biểu đồ tương tác Altair theo \texttt{ProductCD} và thư viện 12 biểu đồ EDA/R/Mô hình phân loại theo 3 nhóm.
+  \item \textbf{Tab 2 -- Tra cứu \& Lọc giao dịch nghi ngờ:} Lọc đa chiều theo ngưỡng \texttt{fraud\_score}, \texttt{ProductCD}, \texttt{review\_status}, sắp xếp (\texttt{sort\_by}/\texttt{sort\_dir}), tìm chính xác \texttt{TransactionID}, phân trang, tải CSV/JSON và chuyển nhanh sang Tab~3.
+  \item \textbf{Tab 3 -- So sánh Trước/Sau Data Repair \& Kiểm duyệt:} Gọi \path{/api/v1/transactions/{id}/compare} hiển thị bảng đối chiếu từng trường giữa \texttt{raw\_transactions} và \texttt{repaired\_transactions}, các nhãn cờ \texttt{repair\_flags} và biểu mẫu cập nhật kết quả kiểm duyệt (hỗ trợ khóa \texttt{X-API-Key} tùy chọn).
+  \item \textbf{Tab 4 -- Mô phỏng Live Data Repair \& Tối ưu Chi phí (Sandbox):} Cho phép nhập hoặc chọn nhanh giao dịch bẩn, gọi \texttt{POST} \path{/api/v1/sandbox/repair-and-score} để chạy trực tiếp 5 bước sửa lỗi + chấm điểm rủi ro theo 3 ngưỡng ($\tau=0{,}05;\;0{,}225;\;0{,}50$), đồng thời mô phỏng tương tác đường cong chi phí từ \path{/api/v1/analytics/thresholds}.
+  \item \textbf{Tab 5 -- Phân tích theo ProductCD \& Nhật ký kiểm toán:} Gọi \path{/api/v1/stats/by-product} và \path{/api/v1/audit-logs} để theo dõi phân bố rủi ro theo nhóm sản phẩm kèm biểu đồ Altair và lịch sử thao tác kiểm duyệt theo thời gian thực.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc tả đầy đủ 10 REST API endpoints của FastAPI v2 Prototype.}
+\label{tab:api_endpoints}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{L{1.7cm} L{6.2cm} L{2.4cm} L{4.8cm}}
+\toprule
+\textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Mã trả về} & \textbf{Chức năng \& Dữ liệu trả về} \\
+\midrule
+\texttt{GET} & \path{/health} & 200 / 503 & Kiểm tra kết nối API và lệnh \texttt{ping} tới MongoDB Atlas. \\
+\texttt{GET} & \path{/api/v1/stats/overview} & 200 / 503 & Gom nhóm 1 truy vấn \texttt{\$group}: tổng GD, đã sửa, high/medium/low, đã duyệt, điểm TB. \\
+\texttt{GET} & \path{/api/v1/stats/by-product} & 200 / 503 & MongoDB Aggregation theo \texttt{ProductCD} (count, high\_risk, rate, avg\_score). \\
+\texttt{GET} & \path{/api/v1/transactions} & 200 / 422 & Lọc, sắp xếp (\texttt{sort\_by}, \texttt{sort\_dir}), tìm \texttt{tx\_id} và phân trang (\texttt{skip}, \texttt{limit}). \\
+\texttt{GET} & \path{/api/v1/transactions/{id}} & 200 / 404 & Trả về chi tiết document đã sửa, \texttt{fraud\_score} và \texttt{repair\_flags}. \\
+\texttt{GET} & \path{/api/v1/transactions/{id}/compare} & 200 / 404 & So sánh trực tiếp từng trường trước (\texttt{raw}) và sau (\texttt{repaired}) kèm danh sách \texttt{diff}. \\
+\texttt{PATCH} & \path{/api/v1/transactions/{id}/review} & 200 / 401 / 404 / 422 & Xác thực \texttt{X-API-Key} (nếu bật) + Pydantic, cập nhật \texttt{repaired} và ghi \texttt{audit\_logs}. \\
+\texttt{GET} & \path{/api/v1/audit-logs} & 200 / 503 & Truy vấn nhật ký kiểm duyệt sắp xếp mới nhất trước (hỗ trợ lọc \texttt{tx\_id}). \\
+\texttt{GET} & \path{/api/v1/analytics/thresholds} & 200 & Phục vụ 35 mốc ngưỡng từ \texttt{threshold\_data.json} cho mô phỏng chi phí. \\
+\texttt{POST} & \path{/api/v1/sandbox/repair-and-score} & 200 / 422 & Thực thi trực tiếp 5 bước Data Repair, chấm điểm rủi ro theo 3 ngưỡng và tìm 5 GD tương tự. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsubsection{Đặc tả hợp đồng dữ liệu JSON và xử lý ngoại lệ}
+Để đảm bảo tính nhất quán giữa giao diện Streamlit, dịch vụ FastAPI và tầng lưu trữ MongoDB Atlas, các payload trao đổi chính được chuẩn hóa bằng lược đồ Pydantic v2:
+\begin{lstlisting}
+// Request body cho PATCH /api/v1/transactions/{transaction_id}/review
+{
+  "new_status": "confirmed_fraud",   // Chi chap nhan: confirmed_fraud | false_positive | needs_review
+  "reviewer": "analyst_01",          // Do dai 1..64 ky tu
+  "note": "Kiem tra cheo thay thiet bi trung lap bat thuong"
+}
+
+// Response 200 OK cho GET /api/v1/stats/by-product (du lieu thuc te tren Atlas)
+{
+  "items": [
+    { "ProductCD": "C", "count": 15065, "high_risk_count": 4245, "avg_fraud_score": 0.4038, "avg_missing_count": 3.35 },
+    { "ProductCD": "W", "count": 7206,  "high_risk_count": 3,    "avg_fraud_score": 0.1306, "avg_missing_count": 3.73 }
+  ]
+}
+\end{lstlisting}
+Mọi trường hợp ngoại lệ đều được bắt tường minh ở tầng FastAPI: trả về \textbf{HTTP 422} khi giá trị \texttt{new\_status} nằm ngoài tập liệt kê hoặc \texttt{min\_risk} vượt khoảng $[0, 1]$; trả về \textbf{HTTP 404} khi \texttt{TransactionID} không tồn tại trong \texttt{repaired\_transactions}; và trả về \textbf{HTTP 503} kèm thông báo hướng dẫn nếu thiếu biến môi trường \texttt{MONGODB\_URI}.
+
+\subsubsection{Kiểm soát bảo mật, toàn vẹn dữ liệu và xử lý lỗi API}
+Nhằm bảo vệ ranh giới tin cậy giữa giao diện Streamlit, API FastAPI và cụm cơ sở dữ liệu đám mây MongoDB Atlas, hệ thống áp dụng bốn lớp kiểm soát kỹ thuật (tổng hợp mã phản hồi tại Bảng~\ref{tab:api_errors}):
+\begin{enumerate}
+  \item \textbf{Cô lập thông tin xác thực:} Chuỗi kết nối \texttt{MONGODB\_URI} được nạp từ tệp \texttt{.env} cục bộ (đã loại trừ trong \texttt{.gitignore}) hoặc bảng \textit{Colab Secrets} trên Google Colab; tuyệt đối không ghi cứng mật khẩu trong mã nguồn hay in ra nhật ký hệ thống.
+  \item \textbf{Xác thực dữ liệu đầu vào nghiêm ngặt:} Toàn bộ tham số truy vấn và thân JSON được ràng buộc qua \textbf{Pydantic v2} (\texttt{Literal}, \texttt{Field(ge=0.0, le=1.0)}, giới hạn độ dài chuỗi \texttt{min\_length=1, max\_length=64/500}) kết hợp truy vấn tham số hóa PyMongo để triệt tiêu nguy cơ tiêm toán tử NoSQL (\textit{NoSQL injection}).
+  \item \textbf{Tính bất biến của nhật ký kiểm toán:} Collection \texttt{review\_audit\_logs} chỉ mở thao tác chèn thêm (\texttt{insert\_one}) và đọc (\texttt{find}), không cung cấp endpoint sửa hoặc xóa lịch sử kiểm duyệt, đảm bảo khả năng truy vết đầy đủ ai đã thay đổi trạng thái nào và vào thời điểm UTC nào.
+  \item \textbf{Kiểm tra sức khỏe và cách ly lỗi kết nối:} Hàm phụ thuộc \texttt{get\_db()} kiểm tra biến môi trường và khả năng kết nối trước khi phục vụ truy vấn; lỗi cấu hình hoặc đứt kết nối được trả về mã \textbf{HTTP 503} rõ ràng thay vì rò rỉ ngăn xếp lỗi nội bộ (\textit{stack trace}).
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng mã trạng thái HTTP, điều kiện kích hoạt và cơ chế phòng vệ trên FastAPI Prototype.}
+\label{tab:api_errors}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{c L{4.2cm} L{5.0cm} L{4.4cm}}
+\toprule
+\textbf{Mã HTTP} & \textbf{Tình huống kích hoạt} & \textbf{Cơ chế phát hiện / Xác thực} & \textbf{Hành vi phản hồi an toàn} \\
+\midrule
+\texttt{200 OK} & Truy vấn hợp lệ hoặc cập nhật trạng thái thành công. & Pydantic hợp lệ, tìm thấy \texttt{TransactionID}, ghi đồng bộ Atlas. & Trả JSON có cấu trúc; ẩn thông tin nội bộ MongoDB (\texttt{\_id}). \\
+\texttt{401 Unauthorized} & Gọi \texttt{PATCH /review} sai hoặc thiếu \texttt{X-API-Key} khi bật bảo vệ. & Kiểm tra biến môi trường \texttt{REVIEW\_API\_KEY} bằng so khớp hằng thời gian. & Từ chối thao tác ghi công khai để bảo vệ dữ liệu và hạn mức Atlas M0. \\
+\texttt{404 Not Found} & Yêu cầu xem/so sánh/duyệt \texttt{TransactionID} không tồn tại. & Kết quả \texttt{find\_one()} trả về \texttt{None}. & Trả thông báo rõ mã ID không tồn tại; không thay đổi audit log. \\
+\texttt{422 Unprocessable} & \texttt{new\_status}, \texttt{product\_cd}, \texttt{sort\_by} sai tập hợp lệ, \texttt{min\_risk} ngoài $[0,1]$. & Xác thực lược đồ Pydantic v2 và Query constraints. & Từ chối ngay ở tầng biên API trước khi chạm cơ sở dữ liệu. \\
+\texttt{503 Unavailable} & Thiếu \texttt{MONGODB\_URI} hoặc cụm Atlas tạm ngưng kết nối. & Kiểm tra cấu hình môi trường và trình bắt toàn cục \texttt{PyMongoError}. & Thông báo lỗi dịch vụ ngắn gọn, không lộ chuỗi kết nối/mật khẩu. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{CÁC ĐỘ ĐO ĐÁNH GIÁ}
+
+Hệ thống sử dụng bộ độ đo định lượng toàn diện cho bốn khía cạnh: chất lượng làm sạch dữ liệu, năng lực xếp hạng và hiệu chuẩn xác suất trên dữ liệu mất cân bằng, hiệu quả chi phí vận hành và hiệu năng hệ thống dữ liệu lớn:
+
+\begin{enumerate}
+  \item \textbf{Độ đo chất lượng Data Repair và kiểm toán thống kê:}
+  Với $n$ ô dữ liệu bị bơm nhiễu có giá trị gốc $y_i$ và giá trị khôi phục $\hat{y}_i$:
+  \begin{equation}
+  \begin{aligned}
+    \text{MAE} &= \frac{1}{n} \sum_{i=1}^{n} |y_i - \hat{y}_i|, \qquad
+    \text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2}, \\
+    \text{Acc}_{\text{str}} &= \frac{1}{n}\sum_{i=1}^{n} \mathbb{I}(\hat{c}_i = c_i)
+  \end{aligned}
+  \end{equation}
+  Tính bảo toàn phân phối được kiểm định bằng thống kê $D$ của KS-test; các mối liên hệ thống kê được lượng hóa qua Mann--Whitney $U$, Kruskal--Wallis $H$, $\chi^2$, Cramér's $V$ và tương quan hạng Spearman $\rho$.
+
+  \item \textbf{Độ đo phân lớp gian lận, xếp hạng Top-$K$ và hiệu chuẩn xác suất:}
+  Ngoài bộ ba $\text{Precision}$, $\text{Recall}$, $F_1$ và diện tích đường cong \textbf{PR-AUC} / \textbf{ROC-AUC}, hệ thống bổ sung ba độ đo vận hành thực tế:
+  \begin{equation}
+  \begin{aligned}
+    \text{Recall@}K &= \frac{\sum_{i \in \text{Top-}K} y_i}{\sum_{i=1}^{N} y_i}, \qquad
+    \text{Lift@}K = \frac{\frac{1}{|K|}\sum_{i \in \text{Top-}K} y_i}{\bar{y}}, \\
+    \text{Brier} &= \frac{1}{N}\sum_{i=1}^{N} (\hat{p}_i - y_i)^2
+  \end{aligned}
+  \end{equation}
+  trong đó $\bar{y}$ là tỷ lệ gian lận cơ sở của tập kiểm thử và $\hat{p}_i \in [0, 1]$ là xác suất dự báo. Chỉ số Brier càng nhỏ cho thấy xác suất đầu ra càng được hiệu chuẩn tin cậy.
+
+  \item \textbf{Độ đo tối ưu chi phí vận hành (Cost-Sensitive Evaluation):}
+  Với chi phí bỏ sót một giao dịch gian lận $C_{\text{FN}} = 150$ đơn vị và chi phí kiểm duyệt nhầm một giao dịch hợp lệ $C_{\text{FP}} = 5$ đơn vị, tổng chi phí tại ngưỡng quyết định $\tau$ là:
+  \begin{equation}
+    \text{Cost}(\tau) = C_{\text{FN}} \cdot \text{FN}(\tau) + C_{\text{FP}} \cdot \text{FP}(\tau), \qquad
+    \text{NormalizedCost}(\tau) = \frac{\text{Cost}(\tau)}{C_{\text{FN}} \cdot (TP + FN)}
+  \end{equation}
+
+  \item \textbf{Độ đo hiệu năng và khả năng mở rộng Big Data:}
+  Đo thời gian thực thi (\textit{Wall-clock Latency}, giây) theo quy mô $100\text{k} \rightarrow 590{,}54\text{k}$ bản ghi, biến thiên \texttt{spark.sql.shuffle.partitions} $\in \{2, 4, 8, 16\}$ và phân tích kế hoạch thực thi MongoDB (\texttt{IXSCAN} vs \texttt{COLLSCAN}, số tài liệu phải quét \texttt{totalDocsExamined} và thời gian \texttt{executionTimeMillis}).
+\end{enumerate}
+
+\section{SEQUENCE DIAGRAM VÀ STATE DIAGRAM}
+
+Để mô tả trọn vẹn các luồng tương tác trong hệ thống thực tế, thiết kế bổ sung năm sơ đồ tuần tự và một sơ đồ trạng thái:
+\begin{itemize}
+  \item \textbf{Hình~\ref{fig:seq_main}:} Luồng xử lý chính từ ETL nạp MongoDB Atlas $\rightarrow$ PySpark Repair \& Huấn luyện $\rightarrow$ Ghi Top 30.000 \texttt{repaired\_transactions} $\rightarrow$ Kiểm định R.
+  \item \textbf{Hình~\ref{fig:seq_query}:} Luồng chuyên viên tra cứu giao dịch rủi ro cao và thống kê theo \texttt{ProductCD} qua Streamlit/FastAPI.
+  \item \textbf{Hình~\ref{fig:seq_update}:} Luồng xử lý ngoại lệ (nhánh \texttt{alt} HTTP 422/404 vs HTTP 200) và ghi \texttt{review\_audit\_logs}.
+  \item \textbf{Hình~\ref{fig:seq_ablation}:} Luồng đánh giá nội tại Data Repair trên hai lát cắt bơm lỗi có kiểm soát (Slice A số học và Slice B chuỗi định danh).
+  \item \textbf{Hình~\ref{fig:seq_r_audit}:} Luồng kiểm toán thống kê R mở rộng (tính Kruskal--Wallis, Cramér's V, Spearman, xuất 9 biểu đồ 300 DPI phục vụ báo cáo và Prototype).
+  \item \textbf{Hình~\ref{fig:state_lifecycle}:} Sơ đồ trạng thái vòng đời xử lý một bản ghi giao dịch từ khi ở \texttt{raw\_transactions} đến hoàn tất kiểm duyệt.
+\end{itemize}
+
+\input{sequence_diagrams}
+
+\section{TỔNG KẾT CHƯƠNG 3}
+
+Chương 3 đã trình bày đầy đủ thiết kế kiến trúc bốn tầng, lược đồ ba collection kèm chiến lược chỉ mục tối ưu dưới ngưỡng 512~MB, từ điển dữ liệu thực tế cho 48 trường lõi (khóa chính \texttt{TransactionID} và 47 thuộc tính), thuật toán Data Repair đa mức M0--M5, đặc tả các API endpoints, hệ thống độ đo toàn diện và sáu sơ đồ tương tác/trạng thái. Chương 4 tiếp theo sẽ trình bày kết quả thực nghiệm chi tiết trên toàn bộ dữ liệu IEEE-CIS.

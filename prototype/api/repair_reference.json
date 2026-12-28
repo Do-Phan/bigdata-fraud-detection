@@ -1,0 +1,572 @@
+{
+  "meta": {
+    "source": "IEEE-CIS Fraud Detection (OpenML 46858)",
+    "total_rows": 590540,
+    "global_fraud_rate": 0.03499,
+    "numeric_cols": [
+      "card1",
+      "card2",
+      "card3",
+      "card5",
+      "addr1",
+      "dist1",
+      "C1",
+      "C2",
+      "C13",
+      "C14",
+      "D1",
+      "D10",
+      "D15"
+    ],
+    "check_missing_cols": [
+      "card2",
+      "card3",
+      "card4",
+      "card5",
+      "card6",
+      "addr1",
+      "dist1",
+      "P_emaildomain",
+      "D1",
+      "D10",
+      "D15",
+      "DeviceType",
+      "id_30",
+      "id_31"
+    ],
+    "missing_indicator_cols": [
+      "is_miss_dist1",
+      "is_miss_addr1",
+      "is_miss_id30",
+      "is_miss_card2",
+      "is_miss_D15"
+    ]
+  },
+  "global_p999": 2769.8073,
+  "p999_caps_by_product": {
+    "C": 310.559,
+    "H": 500.0,
+    "R": 1200.0,
+    "S": 1000.0,
+    "W": 2948.15
+  },
+  "global_medians": {
+    "TransactionAmt": 68.769,
+    "card1": 9678.0,
+    "card2": 361.0,
+    "card3": 150.0,
+    "card5": 226.0,
+    "addr1": 299.0,
+    "dist1": 8.0,
+    "C1": 1.0,
+    "C2": 1.0,
+    "C13": 3.0,
+    "C14": 1.0,
+    "D1": 3.0,
+    "D10": 15.0,
+    "D15": 52.0
+  },
+  "group_medians": {
+    "C|american express": {
+      "TransactionAmt": 77.592,
+      "card1": 6960.5,
+      "card2": 477.0,
+      "card3": 167.5,
+      "card5": 170.5,
+      "C1": 39.5,
+      "C2": 323.5,
+      "C13": 149.0,
+      "C14": 19.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 268.0
+    },
+    "C|mastercard": {
+      "TransactionAmt": 30.693,
+      "card1": 5812.0,
+      "card2": 408.0,
+      "card3": 185.0,
+      "card5": 224.0,
+      "addr1": 284.0,
+      "C1": 1.0,
+      "C2": 2.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "C|missing": {
+      "TransactionAmt": 30.573,
+      "card1": 9633.0,
+      "card2": 555.0,
+      "card3": 200.0,
+      "card5": 226.0,
+      "addr1": 374.5,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "C|visa": {
+      "TransactionAmt": 31.54,
+      "card1": 10876.0,
+      "card2": 545.0,
+      "card3": 185.0,
+      "card5": 138.0,
+      "addr1": 284.0,
+      "C1": 1.0,
+      "C2": 2.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "H|american express": {
+      "TransactionAmt": 50.0,
+      "card1": 9561.5,
+      "card2": 399.0,
+      "card3": 150.0,
+      "card5": 150.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "H|discover": {
+      "TransactionAmt": 50.0,
+      "card1": 2616.0,
+      "card2": 327.0,
+      "card3": 150.0,
+      "card5": 102.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "H|mastercard": {
+      "TransactionAmt": 50.0,
+      "card1": 10740.0,
+      "card2": 481.0,
+      "card3": 150.0,
+      "card5": 219.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "H|missing": {
+      "TransactionAmt": 50.0,
+      "card1": 10617.0,
+      "card2": 555.0,
+      "card3": 150.0,
+      "card5": 224.0,
+      "addr1": 312.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 0.0,
+      "C14": 0.0,
+      "D1": 0.0,
+      "D10": 49.0
+    },
+    "H|visa": {
+      "TransactionAmt": 50.0,
+      "card1": 9500.0,
+      "card2": 453.0,
+      "card3": 150.0,
+      "card5": 226.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "R|american express": {
+      "TransactionAmt": 150.0,
+      "card1": 9582.0,
+      "card2": 399.0,
+      "card3": 150.0,
+      "card5": 150.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "R|discover": {
+      "TransactionAmt": 100.0,
+      "card1": 2616.0,
+      "card2": 327.0,
+      "card3": 150.0,
+      "card5": 102.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "R|mastercard": {
+      "TransactionAmt": 125.0,
+      "card1": 10486.0,
+      "card2": 489.0,
+      "card3": 150.0,
+      "card5": 197.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "R|missing": {
+      "TransactionAmt": 250.0,
+      "card1": 16032.0,
+      "card2": 138.0,
+      "card3": 200.0,
+      "card5": 226.0,
+      "addr1": 325.0,
+      "C1": 3.0,
+      "C2": 3.0,
+      "C13": 0.0,
+      "C14": 0.0,
+      "D1": 0.0
+    },
+    "R|visa": {
+      "TransactionAmt": 125.0,
+      "card1": 9112.0,
+      "card2": 490.0,
+      "card3": 150.0,
+      "card5": 226.0,
+      "addr1": 299.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 1.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 0.0,
+      "D15": 0.0
+    },
+    "S|american express": {
+      "TransactionAmt": 50.0,
+      "card1": 9825.5,
+      "card2": 399.0,
+      "card3": 150.0,
+      "card5": 150.0,
+      "addr1": 330.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 2.0,
+      "C14": 1.0,
+      "D1": 1.0,
+      "D10": 333.0,
+      "D15": 375.0
+    },
+    "S|discover": {
+      "TransactionAmt": 40.0,
+      "card1": 2616.0,
+      "card2": 327.0,
+      "card3": 150.0,
+      "card5": 223.0,
+      "addr1": 330.0,
+      "C1": 2.0,
+      "C2": 1.0,
+      "C13": 3.5,
+      "C14": 2.0,
+      "D1": 16.0,
+      "D10": 164.0,
+      "D15": 333.0
+    },
+    "S|mastercard": {
+      "TransactionAmt": 50.0,
+      "card1": 15567.5,
+      "card2": 481.0,
+      "card3": 150.0,
+      "card5": 102.0,
+      "addr1": 330.0,
+      "C1": 3.0,
+      "C2": 3.0,
+      "C13": 29.0,
+      "C14": 2.0,
+      "D1": 42.0,
+      "D10": 253.0,
+      "D15": 222.5
+    },
+    "S|visa": {
+      "TransactionAmt": 30.0,
+      "card1": 9112.0,
+      "card2": 373.0,
+      "card3": 150.0,
+      "card5": 226.0,
+      "addr1": 330.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 3.0,
+      "C14": 1.0,
+      "D1": 2.0,
+      "D10": 155.0,
+      "D15": 229.0
+    },
+    "W|discover": {
+      "TransactionAmt": 171.0,
+      "card1": 2616.0,
+      "card2": 327.0,
+      "card3": 150.0,
+      "card5": 102.0,
+      "addr1": 299.0,
+      "dist1": 7.0,
+      "C1": 1.0,
+      "C2": 1.0,
+      "C13": 2.0,
+      "C14": 1.0,
+      "D1": 0.0,
+      "D10": 5.0,
+      "D15": 19.0
+    },
+    "W|mastercard": {
+      "TransactionAmt": 77.0,
+      "card1": 9400.0,
+      "card2": 346.0,
+      "card3": 150.0,
+      "card5": 197.0,
+      "addr1": 272.0,
+      "dist1": 8.0,
+      "C1": 2.0,
+      "C2": 1.0,
+      "C13": 4.0,
+      "C14": 1.0,
+      "D1": 23.0,
+      "D10": 33.0,
+      "D15": 73.0
+    },
+    "W|missing": {
+      "TransactionAmt": 97.95,
+      "card1": 9500.0,
+      "addr1": 299.0,
+      "dist1": 8.0,
+      "C1": 2.0,
+      "C2": 2.0,
+      "C13": 4.0,
+      "C14": 1.0,
+      "D1": 22.0,
+      "D10": 35.0,
+      "D15": 70.0
+    },
+    "W|visa": {
+      "TransactionAmt": 77.95,
+      "card1": 10010.0,
+      "card2": 357.0,
+      "card3": 150.0,
+      "card5": 226.0,
+      "addr1": 299.0,
+      "dist1": 8.0,
+      "C1": 2.0,
+      "C2": 2.0,
+      "C13": 5.0,
+      "C14": 1.0,
+      "D1": 30.0,
+      "D10": 42.0,
+      "D15": 93.0
+    }
+  },
+  "fraud_rates": {
+    "ProductCD": {
+      "C": {
+        "count": 68519,
+        "fraud_rate": 0.116843
+      },
+      "H": {
+        "count": 33024,
+        "fraud_rate": 0.047653
+      },
+      "R": {
+        "count": 37699,
+        "fraud_rate": 0.037824
+      },
+      "S": {
+        "count": 11628,
+        "fraud_rate": 0.058944
+      },
+      "W": {
+        "count": 439670,
+        "fraud_rate": 0.0204
+      }
+    },
+    "card4": {
+      "american express": {
+        "count": 8328,
+        "fraud_rate": 0.028717
+      },
+      "discover": {
+        "count": 6651,
+        "fraud_rate": 0.077123
+      },
+      "mastercard": {
+        "count": 189217,
+        "fraud_rate": 0.034331
+      },
+      "missing": {
+        "count": 1577,
+        "fraud_rate": 0.026139
+      },
+      "visa": {
+        "count": 384767,
+        "fraud_rate": 0.034756
+      }
+    },
+    "card6": {
+      "charge card": {
+        "count": 15,
+        "fraud_rate": 0.021869
+      },
+      "credit": {
+        "count": 148986,
+        "fraud_rate": 0.066779
+      },
+      "debit": {
+        "count": 439938,
+        "fraud_rate": 0.024263
+      },
+      "debit or credit": {
+        "count": 30,
+        "fraud_rate": 0.015905
+      },
+      "missing": {
+        "count": 1571,
+        "fraud_rate": 0.024984
+      }
+    },
+    "DeviceType": {
+      "desktop": {
+        "count": 85165,
+        "fraud_rate": 0.065206
+      },
+      "missing": {
+        "count": 449730,
+        "fraud_rate": 0.021018
+      },
+      "mobile": {
+        "count": 55645,
+        "fraud_rate": 0.101632
+      }
+    },
+    "os_family": {
+      "Android": {
+        "count": 6303,
+        "fraud_rate": 0.085789
+      },
+      "Other": {
+        "count": 1161,
+        "fraud_rate": 0.079996
+      },
+      "Windows": {
+        "count": 36739,
+        "fraud_rate": 0.034514
+      },
+      "iOS": {
+        "count": 19782,
+        "fraud_rate": 0.062648
+      },
+      "macOS": {
+        "count": 13580,
+        "fraud_rate": 0.021968
+      },
+      "unknown": {
+        "count": 512975,
+        "fraud_rate": 0.033571
+      }
+    },
+    "browser_family": {
+      "Chrome": {
+        "count": 76060,
+        "fraud_rate": 0.095931
+      },
+      "Edge": {
+        "count": 6401,
+        "fraud_rate": 0.03515
+      },
+      "Firefox": {
+        "count": 7017,
+        "fraud_rate": 0.078653
+      },
+      "Other": {
+        "count": 13523,
+        "fraud_rate": 0.052545
+      },
+      "Safari": {
+        "count": 37281,
+        "fraud_rate": 0.063927
+      },
+      "unknown": {
+        "count": 450258,
+        "fraud_rate": 0.021082
+      }
+    },
+    "missing_bucket": {
+      "0-2": {
+        "count": 12191,
+        "fraud_rate": 0.034371
+      },
+      "3-5": {
+        "count": 569459,
+        "fraud_rate": 0.034959
+      },
+      "6-8": {
+        "count": 7754,
+        "fraud_rate": 0.04022
+      },
+      "9+": {
+        "count": 1136,
+        "fraud_rate": 0.021425
+      }
+    },
+    "amt_bucket": {
+      "100-300": {
+        "count": 187817,
+        "fraud_rate": 0.030722
+      },
+      "30-100": {
+        "count": 267626,
+        "fraud_rate": 0.029583
+      },
+      "300-1000": {
+        "count": 46886,
+        "fraud_rate": 0.055613
+      },
+      "<30": {
+        "count": 80631,
+        "fraud_rate": 0.051848
+      },
+      ">=1000": {
+        "count": 7580,
+        "fraud_rate": 0.024704
+      }
+    }
+  }
+}

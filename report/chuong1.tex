@@ -1,0 +1,103 @@
+\chapter{TỔNG QUAN}
+
+\section{GIỚI THIỆU ĐỀ TÀI}
+
+\subsection{Bối cảnh và thách thức Big Data trong thanh toán trực tuyến}
+Sự phát triển mạnh mẽ của thương mại điện tử (TMĐT), ví điện tử và ngân hàng số đã biến dữ liệu giao dịch tài chính thành một bài toán dữ liệu lớn điển hình, hội tụ đầy đủ năm đặc trưng \textbf{5V} của Big Data:
+\begin{itemize}
+  \item \textbf{Volume (Khối lượng lớn):} Một cổng thanh toán trung bình phát sinh từ hàng trăm nghìn đến hàng chục triệu giao dịch mỗi ngày, kèm hàng trăm thuộc tính ngữ cảnh cho mỗi giao dịch. Tập huấn luyện IEEE-CIS Fraud Detection sử dụng trong bài tiểu luận đã đạt quy mô 590.540 giao dịch cùng 144.233 hồ sơ định danh thiết bị.
+  \item \textbf{Velocity (Tốc độ phát sinh cao):} Giao dịch liên tục đổ về từ nhiều múi giờ, đòi hỏi hệ thống lưu trữ và xử lý phân tán có thể truy vấn, lọc và chấm điểm nhanh chóng.
+  \item \textbf{Variety (Đa dạng cấu trúc):} Mỗi giao dịch kết hợp đồng thời dữ liệu có cấu trúc (số tiền, mã thẻ, dấu thời gian), dữ liệu phân loại rời rạc (tên miền email, mã sản phẩm) và dữ liệu bán cấu trúc lồng nhau không đồng nhất (thông tin thiết bị, hệ điều hành, trình duyệt, độ phân giải màn hình vốn chỉ hiện diện trên khoảng 24,4\% giao dịch).
+  \item \textbf{Veracity (Độ tin cậy và nhiễu dữ liệu):} Đây là thách thức cốt lõi mà nhiều hệ thống thực tế bỏ qua. Do thu thập từ nhiều kênh (trình duyệt web, ứng dụng di động, thiết bị đầu cuối khác nhau), dữ liệu giao dịch chứa tỷ lệ khuyết thiếu cao (lên tới 59,65\% ở \texttt{dist1}, 86,87\% ở \texttt{id\_30}, thậm chí 100\% theo từng dòng sản phẩm), lỗi biến thể chuỗi thiết bị/trình duyệt, giá trị âm bất hợp lý (ví dụ \texttt{D4} xuống tới $-122$, \texttt{D15} xuống tới $-83$) và bản ghi trùng lặp.
+  \item \textbf{Value (Giá trị kinh doanh):} Trong tập dữ liệu mất cân bằng nặng (tỷ lệ gian lận chỉ 3,4990\%, tương ứng 20.663 giao dịch trên 590.540), mỗi giao dịch gian lận bỏ sót (\textit{False Negative}) gây tổn thất tài chính trực tiếp, trong khi cảnh báo nhầm (\textit{False Positive}) làm gián đoạn trải nghiệm khách hàng và tốn chi phí đội ngũ kiểm duyệt.
+\end{itemize}
+
+\subsection{Tính cấp thiết của bài toán kết hợp Data Repair và Fraud Detection}
+Trong thực tế vận hành, nhiều quy trình học máy chỉ xử lý dữ liệu bẩn bằng cách xóa dòng thiếu dữ liệu hoặc điền hằng số 0/trung bình toàn cục. Cách làm này dẫn đến ba hệ lụy nghiêm trọng: (1) xóa dòng thiếu sẽ loại bỏ gần 75\%--85\% giao dịch hợp lệ lẫn gian lận vì thiếu trường \texttt{identity}; (2) điền 0 máy móc phá vỡ ranh giới ngữ nghĩa (ví dụ phân biệt giữa giao dịch có độ trễ \texttt{D1 = 0} ngày với giao dịch không có thông tin \texttt{D1}); và (3) mất thông tin từ chính ``mẫu hình khuyết thiếu'' vốn mang tính chất chỉ báo hành vi gian lận (theo cơ chế khuyết không ngẫu nhiên MNAR).
+
+Từ đó, bài tiểu luận đề xuất hướng tiếp cận khép kín: kết hợp cơ sở dữ liệu hướng tài liệu \textbf{MongoDB Atlas} để lưu trữ cấu trúc lồng nhau linh hoạt, \textbf{PySpark} để kết nối, thực thi quy trình làm sạch dữ liệu tự động (\textit{Data Repair}) và huấn luyện học máy phân tán, ngôn ngữ \textbf{R} để kiểm toán thống kê độc lập, cùng một \textbf{Prototype FastAPI + Streamlit} phục vụ tra cứu và cập nhật trạng thái xử lý ngoại lệ.
+
+\section{NỘI DUNG NGHIÊN CỨU}
+
+Bài tiểu luận triển khai đồng bộ năm nội dung nghiên cứu chính đáp ứng trọn vẹn yêu cầu kỹ thuật của học phần Xử lý dữ liệu lớn:
+\begin{enumerate}
+  \item \textbf{Thiết kế cơ sở dữ liệu NoSQL trên MongoDB Atlas:} Chuyển hóa dữ liệu phẳng thành cấu trúc document lồng nhau nhiều tầng (\texttt{card}, \texttt{billing}, \texttt{email}, \texttt{counts}, \texttt{deltas}, \texttt{matches}, \texttt{identity}) trong \texttt{raw\_transactions}, tách biệt \texttt{repaired\_transactions} và nhật ký bất biến \texttt{review\_audit\_logs}, thiết lập chỉ mục tối ưu dưới hạn mức 512~MB của cụm M0.
+  \item \textbf{Xây dựng quy trình Data Repair đa mức và truy vấn phân tán bằng PySpark:} Kết nối PySpark trực tiếp với MongoDB qua \textit{MongoDB Spark Connector}; thiết kế pipeline sửa dữ liệu 5 bước có lưu vết (\texttt{missing\_count}, \texttt{repair\_flags}, và chỉ báo khuyết từng cột) từ khử trùng lặp, chuẩn hóa chuỗi, xử lý ngoại lệ miền giá trị đến điền khuyết có điều kiện theo nhóm.
+  \item \textbf{Phân tích khám phá (EDA) và kiểm toán thống kê bằng ngôn ngữ R:} Thực hiện EDA toàn tập 590.540 dòng và sử dụng R chạy các phép kiểm định phi tham số (Mann--Whitney U, Kruskal--Wallis H), kiểm định liên kết phân loại ($\chi^2$, Cramér's V), kiểm định bảo toàn phân phối (Kolmogorov--Smirnov) và tương quan hạng Spearman.
+  \item \textbf{Đánh giá đối chứng đa tầng (Evaluation with others):}
+  \begin{itemize}
+    \item Đánh giá nội tại Data Repair trên các lát cắt sạch bơm lỗi có kiểm soát (5\%--10\% lỗi nhân tạo).
+    \item Thực hiện nghiên cứu lược bỏ (\textit{Ablation Study M0--M5}) và so sánh năm họ mô hình (Logistic Regression, Random Forest, GBTClassifier, XGBoost, LightGBM) theo PR-AUC, ROC-AUC, Brier Score, F1, Recall@K, Lift@K, phân tích chi phí vận hành và Bootstrap 95\% CI.
+    \item Benchmark hiệu năng truy vấn/xử lý giữa Pandas đơn luồng, PySpark (kèm biến thiên \texttt{shuffle.partitions}) và MongoDB Aggregation Pipeline (kèm \texttt{explain} có/không chỉ mục).
+  \end{itemize}
+  \item \textbf{Xây dựng Prototype ứng dụng tra cứu, mô phỏng sửa lỗi và kiểm duyệt ngoại lệ:} Triển khai hệ thống REST API bằng FastAPI (10 endpoint có xác thực Pydantic v2, CORS, kiểm soát \texttt{X-API-Key} tùy chọn và bắt lỗi \texttt{PyMongoError}) cùng giao diện 5 tab bằng Streamlit Pro, hỗ trợ chuyên viên lọc giao dịch rủi ro cao, so sánh trực tiếp trước/sau Data Repair, chạy Sandbox sửa lỗi trực tiếp và cập nhật kết quả kèm nhật ký kiểm toán.
+\end{enumerate}
+
+\section{GIỚI HẠN VÀ PHẠM VI NGHIÊN CỨU}
+
+Các giới hạn thực nghiệm và đánh đổi thiết kế của bài tiểu luận được tóm tắt tại Bảng~\ref{tab:scope_limits}.
+
+\begin{table}[htbp]
+\centering
+\caption{Phạm vi dữ liệu, công nghệ và giới hạn thực nghiệm của bài tiểu luận.}
+\label{tab:scope_limits}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{5.8cm} >{\raggedright\arraybackslash}p{5.6cm}}
+\toprule
+\textbf{Khía cạnh} & \textbf{Phạm vi triển khai} & \textbf{Giới hạn và lý do kỹ thuật} \\
+\midrule
+Bộ dữ liệu & Tập huấn luyện IEEE-CIS Fraud Detection (590.540 giao dịch, 144.233 hồ sơ thiết bị, tải từ OpenML 46858). & Tập \texttt{test} của cuộc thi Kaggle không công bố nhãn \texttt{isFraud}, do đó đánh giá chia theo thời gian 80/20 trên tập \texttt{train}. \\
+Số chiều thuộc tính & Chọn lọc 48 trường lõi (khóa chính \texttt{TransactionID} cùng 34 trường giao dịch và 13 trường định danh). & Cụm miễn phí MongoDB Atlas M0 giới hạn 512~MB (đã có sẵn \texttt{sample\_mflix} 129,12~MB), không thể lưu toàn bộ 434 cột ẩn danh \texttt{V*}. \\
+Dung lượng lưu kết quả & \texttt{raw\_transactions} lưu đủ 590.540 docs; \texttt{repaired\_transactions} lưu Top 30.000 giao dịch rủi ro cao nhất. & Đảm bảo tổng dung lượng cluster luôn dưới trần 512~MB mà vẫn bao phủ vượt tổng số ca gian lận (20.663 ca) cho Prototype. \\
+Chế độ xử lý & Xử lý theo lô (\textit{batch}) trên Google Colab + truy vấn tương tác qua FastAPI/Streamlit. & Chưa triển khai luồng streaming thời gian thực (Kafka/Spark Streaming) và chưa kiểm thử cụm nhiều node vật lý độc lập. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{PHƯƠNG PHÁP THỰC HIỆN}
+
+Bài tiểu luận kết hợp quy trình phân tích dữ liệu \textbf{CRISP-DM} với vòng lặp kiểm toán chất lượng dữ liệu và kiểm thử phần mềm theo 6 pha tuần tự, minh họa tại Hình~\ref{fig:methodology}. Dữ liệu thô được nạp vào MongoDB Atlas qua kịch bản ETL theo lô; các tác vụ xử lý phân tán nặng, Data Repair, huấn luyện 5 mô hình và thống kê R được tách biệt thực thi trên Google Colab; trong khi giao diện Prototype và bộ unit test tự động chạy kiểm chứng tại máy cục bộ.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.65cm,
+  phase/.style={rectangle, rounded corners=4pt, draw=blue!55!black, fill=blue!6, thick, minimum width=2.45cm, minimum height=1.35cm, align=center, font=\footnotesize},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=black!80}
+]
+  \node[phase] (p1) {\textbf{1. Bài toán}\\Xác định 5V \&\\RQ1--RQ5};
+  \node[phase, right=of p1] (p2) {\textbf{2. Dữ liệu}\\EDA 590k dòng\\Schema Atlas M0};
+  \node[phase, right=of p2] (p3) {\textbf{3. Data Repair}\\5 bước PySpark\\+ Missing Flags};
+  \node[phase, right=of p3] (p4) {\textbf{4. Kiểm toán R}\\Mann--Whitney, $\chi^2$\\KS, Cramér's V};
+  \node[phase, right=of p4] (p5) {\textbf{5. Mô hình \& Đo}\\Ablation M0--M5\\5 ML + Benchmark};
+  \node[phase, right=of p5] (p6) {\textbf{6. Prototype}\\FastAPI + Streamlit\\Audit Log + Tests};
+
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2) -- (p3);
+  \draw[arr] (p3) -- (p4);
+  \draw[arr] (p4) -- (p5);
+  \draw[arr] (p5) -- (p6);
+  \draw[arr, dashed, teal!60!black] (p4.south) -- ++(0,-0.45) -| node[pos=0.25, below, font=\scriptsize]{Phản hồi điều chỉnh ngưỡng/chiến lược sửa} (p3.south);
+\end{tikzpicture}%
+}
+\caption{Quy trình nghiên cứu thực nghiệm 6 pha tích hợp kiểm toán thống kê R và Prototype.}
+\label{fig:methodology}
+\end{figure}
+
+\section{BỐ CỤC BÁO CÁO}
+
+Phần còn lại của báo cáo được trình bày thành bốn chương và ba phụ lục:
+\begin{itemize}
+  \item \textbf{Chương 2 -- Cơ sở lý thuyết:} Trình bày sâu nền tảng kiến trúc và cơ sở toán học của MongoDB/WiredTiger, Spark Catalyst/Connector, các phép kiểm định R, lý thuyết dữ liệu khuyết và phương pháp Data Repair, các thuật toán học máy (LR, RF, GBT, XGBoost, LightGBM), cùng tổng quan 16 tài liệu tham khảo (đối chiếu 6 nhóm công trình tiêu biểu) và 5 vấn đề tồn đọng.
+  \item \textbf{Chương 3 -- Phân tích hệ thống:} Mô tả kiến trúc 4 tầng, từ điển dữ liệu 48 trường lõi (khóa chính \texttt{TransactionID} và 47 thuộc tính), chiến lược chỉ mục, giả mã thuật toán Data Repair 5 bước, đặc tả các REST API endpoints, 10 độ đo đánh giá, 5 sơ đồ tuần tự (Sequence Diagram) và 1 sơ đồ trạng thái (State Diagram).
+  \item \textbf{Chương 4 -- Thực nghiệm và đánh giá:} Trình bày kết quả EDA toàn tập 590.540 giao dịch, đánh giá nội tại Repair \& kiểm định R, nghiên cứu lược bỏ M0--M5, đối chứng 5 mô hình theo xác suất/chi phí/bootstrap, phân tích đặc trưng và ca lỗi, cùng benchmark hiệu năng MongoDB Index và PySpark partitions.
+  \item \textbf{Chương 5 -- Kết luận:} Tổng hợp kết quả theo từng câu hỏi nghiên cứu RQ1--RQ5, đánh giá hạn chế còn tồn tại và đề xuất hướng phát triển tiếp theo.
+  \item \textbf{Phụ lục A, B, C:} Cung cấp bảng thống kê đầy đủ cả 48 trường dữ liệu lõi, mẫu JSON 3 collection, trích đoạn mã nguồn cốt lõi và hướng dẫn tái lập thực nghiệm.
+\end{itemize}
+
+\section{TỔNG KẾT CHƯƠNG 1}
+
+Chương 1 đã làm rõ tính cấp thiết của bài toán phát hiện gian lận giao dịch gắn liền với sửa lỗi dữ liệu trên quy mô Big Data, xác định năm nội dung nghiên cứu cốt lõi, bảng giới hạn thực nghiệm minh bạch và quy trình 6 pha. Chương 2 tiếp theo sẽ trình bày nền tảng lý thuyết, công thức toán học và tổng quan các công trình liên quan.

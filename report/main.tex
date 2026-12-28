@@ -1,0 +1,220 @@
+\RequirePackage{fix-cm}
+\documentclass[12pt,a4paper,oneside]{report}
+
+% --- Font & Tiếng Việt cho XeLaTeX ---
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont{Consolas}[Scale=0.88]
+
+% --- Căn lề chuẩn HUFLIT: Trái 3.0cm, Phải 1.5cm, Trên 1.5cm, Dưới 1.5cm, Header/Footer ~1.0cm ---
+\usepackage[a4paper, left=3.0cm, right=1.5cm, top=1.5cm, bottom=1.5cm, headheight=15pt, headsep=0.25cm, footskip=0.5cm]{geometry}
+
+% --- Đồ họa, Bảng biểu, Toán học ---
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+
+% --- Sơ đồ TikZ ---
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc}
+
+% --- Code & Hyperlink ---
+\usepackage{listings}
+\lstset{
+  basicstyle=\linespread{1.0}\ttfamily\fontsize{9.5pt}{11.2pt}\selectfont,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!8},
+  rulecolor=\color{gray!40}
+}
+
+\usepackage[colorlinks=true, linkcolor=blue!60!black, citecolor=green!45!black, urlcolor=blue!70!black]{hyperref}
+
+% --- Cỡ chữ 13pt Times New Roman, dãn dòng 1.2, thụt đầu dòng 1.0cm (chuẩn HUFLIT) ---
+\makeatletter
+\renewcommand{\normalsize}{%
+  \@setfontsize\normalsize{13pt}{15.6pt}%
+  \abovedisplayskip 8\p@ \@plus2\p@ \@minus4\p@
+  \abovedisplayshortskip \z@ \@plus2\p@
+  \belowdisplayshortskip 5\p@ \@plus2\p@ \@minus2\p@
+  \belowdisplayskip \abovedisplayskip
+  \let\@listi\@listI
+}
+\renewcommand{\small}{\@setfontsize\small{12pt}{14.4pt}}
+\renewcommand{\footnotesize}{\@setfontsize\footnotesize{10pt}{12pt}}
+\renewcommand{\scriptsize}{\@setfontsize\scriptsize{9.5pt}{11.4pt}}
+\renewcommand{\large}{\@setfontsize\large{14pt}{16.8pt}}
+\renewcommand{\Large}{\@setfontsize\Large{16pt}{19.2pt}}
+\renewcommand{\LARGE}{\@setfontsize\LARGE{20pt}{24pt}}
+\normalsize
+
+% Helper size commands cho bảng & ghi chú bảng (line spacing = 1.0)
+\newcommand{\tablesize}{\linespread{1.0}\fontsize{12pt}{14.4pt}\selectfont}
+\newcommand{\widetablesize}{\linespread{1.0}\fontsize{11pt}{13.2pt}\selectfont}
+\newcommand{\tablenote}[1]{{\linespread{1.0}\fontsize{10pt}{12pt}\selectfont #1}}
+
+% Line spacing = 1.0 cho bảng, hình, chú thích, footnotes
+\let\old@floatboxreset\@floatboxreset
+\def\@floatboxreset{\linespread{1.0}\selectfont\old@floatboxreset}
+
+\long\def\@makefntext#1{%
+  \linespread{1.0}\fontsize{10pt}{12pt}\selectfont
+  \parindent 1em%
+  \noindent\hb@xt@1.8em{\hss\@makefnmark}#1}
+
+\AddToHook{env/table/begin}{\linespread{1.0}\fontsize{12pt}{14.4pt}\selectfont}
+\AddToHook{env/longtable/begin}{\linespread{1.0}\fontsize{12pt}{14.4pt}\selectfont}
+\AddToHook{env/figure/begin}{\linespread{1.0}\fontsize{12pt}{14.4pt}\selectfont}
+
+% --- Đánh số trang phía trên & giữa, cỡ chữ 13pt (không header text / đường kẻ) ---
+\def\ps@huflit{%
+  \def\@oddhead{\hfil\normalfont\fontsize{13pt}{13pt}\selectfont\thepage\hfil}%
+  \def\@oddfoot{}%
+  \let\@evenhead\@oddhead
+  \let\@evenfoot\@oddfoot
+}
+\let\ps@plain\ps@huflit
+\pagestyle{huflit}
+
+% --- Định dạng Chương (16pt đậm đứng, căn giữa; "Chương 1" + TIÊU ĐỀ IN HOA) ---
+\renewcommand{\@makechapterhead}[1]{%
+  \vspace*{0pt}%
+  {\parindent \z@ \centering \normalfont
+    \ifnum \c@secnumdepth >\m@ne
+      {\fontsize{16pt}{20pt}\selectfont\bfseries \@chapapp\space \thechapter \par}%
+      \vskip 6\p@
+    \fi
+    {\fontsize{16pt}{20pt}\selectfont\bfseries \MakeUppercase{#1} \par}%
+    \nobreak
+    \vskip 14\p@
+  }}
+\renewcommand{\@makeschapterhead}[1]{%
+  \vspace*{0pt}%
+  {\parindent \z@ \centering \normalfont
+    {\fontsize{16pt}{20pt}\selectfont\bfseries \MakeUppercase{#1} \par}%
+    \nobreak
+    \vskip 14\p@
+  }}
+
+% --- Định dạng Mục / Tiểu mục (13pt đậm, căn trái, before 6pt/3pt) ---
+\renewcommand{\section}{\@startsection{section}{1}{\z@}%
+  {6\p@ \@plus 2\p@ \@minus 1\p@}%
+  {3\p@ \@plus 1\p@}%
+  {\normalfont\fontsize{13pt}{15.6pt}\selectfont\bfseries\raggedright}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}%
+  {6\p@ \@plus 2\p@ \@minus 1\p@}%
+  {3\p@ \@plus 1\p@}%
+  {\normalfont\fontsize{13pt}{15.6pt}\selectfont\bfseries\raggedright}}
+\renewcommand{\subsubsection}{\@startsection{subsubsection}{3}{\z@}%
+  {4\p@ \@plus 1\p@ \@minus 1\p@}%
+  {2\p@ \@plus 1\p@}%
+  {\normalfont\fontsize{13pt}{15.6pt}\selectfont\bfseries\itshape\raggedright}}
+
+\makeatother
+
+\linespread{1.2}
+\setlength{\parindent}{1.0cm}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{3em}
+
+% --- Việt hóa tên mục mặc định ---
+\renewcommand{\contentsname}{MỤC LỤC}
+\renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}
+\renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\appendixname}{Phụ lục}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+
+% --- Thông tin chung ---
+\input{metadata}
+
+\begin{document}
+
+% ==============================================================================
+% TRANG BÌA (Không đánh số trang)
+% ==============================================================================
+\thispagestyle{empty}
+\input{bia}
+
+% ==============================================================================
+% PHẦN ĐẦU BÀI TIỂU LUẬN (Đánh số trang La Mã chữ thường, trên giữa 13pt)
+% ==============================================================================
+\newpage
+\pagenumbering{roman}
+\input{nhanxet}
+
+\newpage
+\input{camdoan}
+
+\newpage
+\input{camon}
+
+\newpage
+\input{tomtat}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{MỤC LỤC}
+{\linespread{1.05}\selectfont
+\tableofcontents
+}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{DANH MỤC BẢNG BIỂU}
+{\linespread{1.0}\selectfont
+\listoftables
+}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{DANH MỤC HÌNH VẼ}
+{\linespread{1.0}\selectfont
+\listoffigures
+}
+
+\newpage
+{\linespread{1.0}\selectfont
+\input{viettat}
+}
+
+% ==============================================================================
+% NỘI DUNG CHÍNH (Đánh số Ả-rập từ Chương 1 đến hết Phụ lục)
+% ==============================================================================
+\newpage
+\pagenumbering{arabic}
+
+\input{chuong1}
+\input{chuong2}
+\input{chuong3}
+\input{chuong4}
+\input{chuong5}
+
+% ==============================================================================
+% TÀI LIỆU THAM KHẢO (Chuẩn IEEE, line spacing = 1.0)
+% ==============================================================================
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}
+{\linespread{1.0}\selectfont
+\bibliographystyle{ieeetr}
+\bibliography{references}
+}
+
+% ==============================================================================
+% PHỤ LỤC (line spacing = 1.0)
+% ==============================================================================
+\newpage
+{\linespread{1.0}\selectfont
+\input{phuluc}
+}
+
+\end{document}

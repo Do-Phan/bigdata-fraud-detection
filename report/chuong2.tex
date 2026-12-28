@@ -1,0 +1,232 @@
+\chapter{CƠ SỞ LÝ THUYẾT}
+
+\section{CÔNG NGHỆ LIÊN QUAN}
+
+\subsection{Cơ sở dữ liệu hướng tài liệu MongoDB và tầng lưu trữ WiredTiger}
+
+\subsubsection{Mô hình tài liệu BSON so với cơ sở dữ liệu quan hệ}
+MongoDB là hệ quản trị cơ sở dữ liệu NoSQL theo mô hình tài liệu (\textit{document-oriented}), lưu trữ từng thực thể dưới dạng cấu trúc nhị phân \textbf{BSON} (\textit{Binary JSON}) với các kiểu dữ liệu phong phú (64-bit integer, IEEE-754 double, UTF-8 string, array, embedded document, UTC datetime) \cite{mongodb_docs}. Khác với mô hình quan hệ chuẩn hóa yêu cầu tách nhiều bảng và thực hiện phép nối (\texttt{JOIN}) tốn kém khi truy vấn, MongoDB cho phép nhúng trực tiếp các đối tượng con có mức độ hiện diện không đồng nhất vào cùng một tài liệu.
+
+Với dữ liệu giao dịch thương mại điện tử IEEE-CIS, chỉ có 24,42\% giao dịch mang thông tin định danh thiết bị (\texttt{identity}) và nhiều trường phụ thuộc từng kênh sản phẩm bị khuyết tới 75\%--100\%. Nếu dùng bảng quan hệ phẳng, hệ thống phải lưu trữ hàng loạt ô \texttt{NULL} hoặc thực hiện phép nối \texttt{LEFT JOIN} qua mỗi truy vấn đọc. Mô hình tài liệu cho phép bỏ qua hoàn toàn các khóa con bị khuyết khi nạp, giúp tiết kiệm dung lượng BSON và đảm bảo tính cục bộ dữ liệu (\textit{data locality}) khi đọc trọn vẹn một hồ sơ giao dịch chỉ với một thao tác I/O. Hình~\ref{fig:rdbms_vs_mongo} minh họa sự khác biệt giữa hai mô hình tổ chức dữ liệu này.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.9cm,
+  tbl/.style={rectangle, draw=gray!70!black, fill=gray!6, thick, minimum width=3.5cm, minimum height=1.0cm, align=left, font=\scriptsize},
+  doc/.style={rectangle, rounded corners=4pt, draw=teal!65!black, fill=teal!6, thick, minimum width=5.6cm, minimum height=2.9cm, align=left, font=\scriptsize},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+  \node[tbl] (t1) {\textbf{Bảng \texttt{Transactions}}\\ \texttt{TransactionID} (PK)\\ \texttt{TransactionAmt}, \texttt{ProductCD}};
+  \node[tbl, below=0.45cm of t1] (t2) {\textbf{Bảng \texttt{Card\_Billing}}\\ \texttt{TransactionID} (FK), \texttt{card1..6}, \texttt{addr1}};
+  \node[tbl, below=0.45cm of t2] (t3) {\textbf{Bảng \texttt{Identity}} (75\% NULL)\\ \texttt{TransactionID} (FK), \texttt{id\_30}, \texttt{id\_31}};
+  \node[font=\footnotesize\bfseries, above=0.2cm of t1] {Mô hình Quan hệ (RDBMS -- cần JOIN)};
+
+  \node[doc, right=2.6cm of t2] (m1) {\textbf{Document \texttt{raw\_transactions} (BSON)}\\
+    \texttt{\_id: ObjectId(...)}\\
+    \texttt{TransactionID: 2987000, TransactionAmt: 68.5}\\
+    \texttt{card: \{card1: 13926, card4: "discover", ...\}}\\
+    \texttt{billing: \{addr1: 315, dist1: 19\}}\\
+    \texttt{identity: \{DeviceType: "desktop", id\_30: ...\}} \textit{(tùy chọn)}};
+  \node[font=\footnotesize\bfseries, above=0.2cm of m1] {Mô hình Tài liệu (MongoDB -- Nhúng cục bộ)};
+
+  \draw[arr, dashed, red!70!black] (t1.east) -- ++(0.6,0) |- node[pos=0.25, right, font=\scriptsize]{ETL} (m1.west);
+  \draw[arr, dashed, red!70!black] (t2.east) -- (m1.west);
+  \draw[arr, dashed, red!70!black] (t3.east) -- ++(0.6,0) |- (m1.west);
+\end{tikzpicture}%
+}
+\caption{So sánh tổ chức lưu trữ chuẩn hóa RDBMS và tài liệu BSON lồng nhau trong MongoDB.}
+\label{fig:rdbms_vs_mongo}
+\end{figure}
+
+\subsubsection{Cơ chế nén WiredTiger, chỉ mục B-Tree và Aggregation Pipeline}
+Tầng lưu trữ mặc định \textbf{WiredTiger} của MongoDB sử dụng kiến trúc điều khiển đồng thời mức tài liệu (\textit{document-level concurrency control}) và nén khối dữ liệu trên đĩa theo thuật toán \texttt{snappy} hoặc \texttt{zstd}. Nhờ cơ chế nén tiền tố và nén khối của WiredTiger, 590.540 tài liệu \texttt{raw\_transactions} có kích thước BSON giải nén 318,39~MB được nén xuống chỉ còn 81,97~MB trên đĩa (tỷ lệ nén khoảng $3{,}88\times$), cho phép vận hành ổn định trong giới hạn 512~MB của cụm miễn phí Atlas M0.
+
+Về mặt truy vấn, MongoDB sử dụng cấu trúc chỉ mục \textbf{B-Tree} trên cả trường gốc và trường lồng nhau (ví dụ \texttt{TransactionID}, \texttt{ProductCD}, \texttt{TransactionDT}). Khi có chỉ mục phù hợp, bộ tối ưu truy vấn chọn kế hoạch \texttt{IXSCAN} với độ phức tạp $O(\log N)$ thay vì \texttt{COLLSCAN} quét tuần tự $O(N)$. Ngoài ra, \textbf{Aggregation Pipeline} cung cấp mô hình đường ống xử lý dữ liệu trực tiếp tại máy chủ cơ sở dữ liệu theo chuỗi các tầng \texttt{\$match} $\rightarrow$ \texttt{\$group} $\rightarrow$ \texttt{\$sort} $\rightarrow$ \texttt{\$project}, giảm đáng kể lượng dữ liệu truyền qua mạng về ứng dụng.
+
+\subsubsection{Kiến trúc mở rộng ngang (Sharding, Replica Set) và tối ưu bộ nhớ chỉ mục}
+Trong môi trường sản xuất ở quy mô hàng trăm triệu giao dịch, MongoDB đảm bảo tính sẵn sàng cao thông qua \textbf{Replica Set} (gồm một nút \textit{Primary} nhận thao tác ghi và tối thiểu hai nút \textit{Secondary} sao chép nhật ký thao tác \texttt{oplog}). Thiết lập mức đảm bảo ghi \texttt{writeConcern: "majority"} giúp bảo toàn tính bền vững của nhật ký kiểm duyệt \texttt{review\_audit\_logs} ngay cả khi một nút gặp sự cố mạng. Khi dữ liệu vượt quá dung lượng một máy chủ đơn, cơ chế \textbf{Sharding} phân mảnh collection ngang theo khóa phân mảnh (\textit{shard key}). Đối với giao dịch tài chính, khóa phân mảnh phải thỏa mãn ba tiêu chí: lực lượng giá trị cao (\textit{high cardinality}), phân bố đều tránh điểm nóng (\textit{hotspotting}) và tính cục bộ truy vấn tốt. Do \texttt{TransactionID} tăng đơn điệu theo thời gian, chiến lược phân mảnh theo dải (\textit{ranged sharding}) sẽ dồn toàn bộ tải ghi mới về cùng một mảnh cuối; thay vào đó, \textbf{hashed shard key} trên \texttt{TransactionID} sẽ rải đều thao tác ghi trên toàn cụm nút.
+
+Về đánh đổi bộ nhớ chỉ mục, mỗi chỉ mục B-Tree bổ sung trên \texttt{raw\_transactions} vừa chiếm dung lượng lưu trữ trên đĩa vừa tiêu tốn vùng nhớ đệm \textit{WiredTiger cache} và làm tăng nhẹ chi phí cập nhật khi ghi lô (\texttt{insert\_many}). Trên dữ liệu thực tế của bài tiểu luận, 590.540 tài liệu \texttt{raw\_transactions} có dung lượng BSON giải nén 318,39~MB được WiredTiger nén xuống còn 81,97~MB (tỷ lệ nén $3{,}88\times$), trong khi 5 chỉ mục B-Tree (chỉ mục mặc định \texttt{\_id} cùng 4 chỉ mục tùy biến \texttt{TransactionID}, \texttt{isFraud}, \texttt{ProductCD}, \texttt{TransactionDT}) chiếm 33,58~MB. Tổng cộng toàn bộ collection và chỉ mục chiếm 115,55~MB trên đĩa (toàn cơ sở dữ liệu \texttt{bigdata\_fraud} gồm cả 3 collection chiếm 121,76~MB / 512~MB, tương đương 23,8\% hạn mức Atlas M0), cho thấy chiến lược đánh chỉ mục có chọn lọc theo đúng mẫu truy vấn giúp tối ưu hiệu năng đọc $O(\log N)$ mà không làm phình bộ nhớ.
+
+\subsection{Apache Spark, PySpark và MongoDB Spark Connector}
+
+\subsubsection{Kiến trúc thực thi DAG, Catalyst Optimizer và Tungsten}
+Apache Spark được xây dựng xoay quanh mô hình tính toán phân tán trong bộ nhớ, khắc phục nhược điểm đọc/ghi đĩa liên tục sau mỗi vòng lặp của Hadoop MapReduce truyền thống \cite{zaharia2016apache}. Mọi phép biến đổi trên DataFrame (\texttt{filter}, \texttt{select}, \texttt{join}, \texttt{groupBy}) đều được ghi nhận dưới dạng thực thi lười (\textit{lazy evaluation}) thành một \textbf{Đồ thị có hướng không chu trình (DAG)} và chỉ thực sự chạy khi gặp hành động (\textit{action}) như \texttt{count()}, \texttt{collect()} hoặc \texttt{save()}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.45cm and 0.65cm,
+  blk/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!6, thick, minimum width=2.7cm, minimum height=1.15cm, align=center, font=\scriptsize},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+  \node[blk] (df) {PySpark DataFrame\\/ Spark SQL};
+  \node[blk, right=of df] (cat) {\textbf{Catalyst Optimizer}\\Logical $\rightarrow$ Physical Plan\\Predicate Pushdown};
+  \node[blk, right=of cat] (dag) {\textbf{DAG Scheduler}\\Chia Stage tại ranh giới\\Shuffle (Wide Dependency)};
+  \node[blk, right=of dag] (tung) {\textbf{Tungsten Engine}\\Off-heap Binary Memory\\Code Generation};
+  \node[blk, below=0.8cm of cat, fill=teal!7, draw=teal!60!black, minimum width=6.0cm] (conn) {\textbf{MongoDB Spark Connector v10.4.0}\\Phân vùng song song (\texttt{partitioner}) \& đẩy bộ lọc xuống MongoDB};
+
+  \draw[arr] (df) -- (cat);
+  \draw[arr] (cat) -- (dag);
+  \draw[arr] (dag) -- (tung);
+  \draw[arr, <->, teal!60!black] (cat.south) -- (conn.north);
+\end{tikzpicture}%
+}
+\caption{Kiến trúc tối ưu truy vấn Catalyst, DAG Scheduler và liên kết MongoDB Spark Connector.}
+\label{fig:spark_arch}
+\end{figure}
+
+Bên trong Spark SQL (Hình~\ref{fig:spark_arch}), bộ tối ưu \textbf{Catalyst} phân tích cây biểu thức logic, thực hiện cắt tỉa cột (\textit{column pruning}) và đẩy điều kiện lọc xuống nguồn dữ liệu (\textit{predicate pushdown}). Tiếp đó, bộ lập lịch DAG tách tính toán thành các \textit{Stage} tại các phép biến đổi phụ thuộc rộng (\textit{wide dependencies} như \texttt{groupBy} hoặc \texttt{join} gây \textit{shuffle} qua mạng), điều chỉnh mức độ song song thông qua tham số \texttt{spark.sql.shuffle.partitions}. Cuối cùng, động cơ \textbf{Tungsten} quản lý bộ nhớ nhị phân trực tiếp ngoài vùng quản lý rác của JVM (\textit{off-heap}) và sinh mã bytecode tại thời điểm chạy để tối đa hóa thông lượng CPU.
+
+\subsubsection{Chu trình tối ưu 4 pha của Catalyst và chiến lược Join/Shuffle}
+Mọi truy vấn DataFrame trong PySpark đều trải qua bốn pha tối ưu liên tiếp bên trong Catalyst:
+\begin{enumerate}
+  \item \textbf{Phân tích (Analysis):} Đối chiếu tên cột và kiểu dữ liệu trong cây logic chưa phân giải với \textit{Catalog} hoặc lược đồ tường minh (\texttt{RAW\_SCHEMA}) để tạo \textit{Analyzed Logical Plan}.
+  \item \textbf{Tối ưu logic (Logical Optimization):} Áp dụng các quy tắc đại số quan hệ chuẩn như gộp hằng (\textit{constant folding}), loại bỏ cột không dùng (\textit{column pruning}) và đẩy điều kiện lọc (\textit{predicate pushdown}) xuống sát tầng đọc MongoDB Spark Connector nhằm giảm lưu lượng mạng.
+  \item \textbf{Lập kế hoạch vật lý (Physical Planning):} Sinh nhiều kế hoạch vật lý ứng viên và dùng mô hình chi phí để chọn chiến lược kết nối bảng (\textit{Join}) tối ưu. Trong quy trình Data Repair của bài tiểu luận, bảng trung vị nhóm theo cặp \texttt{(ProductCD, card4)} chỉ gồm khoảng 25 dòng (nhỏ hơn nhiều so với ngưỡng mặc định 10~MB), nhờ đó Spark có thể áp dụng \textbf{Broadcast Hash Join} thay vì \textbf{Sort-Merge Join}, loại bỏ hoàn toàn chi phí xáo trộn (\textit{shuffle}) cho bảng 590.540 giao dịch.
+  \item \textbf{Sinh mã (Whole-Stage Code Generation):} Hợp nhất chuỗi toán tử vật lý thành một đoạn mã bytecode JVM liền mạch chạy trên bộ nhớ nhị phân của Tungsten, triệt tiêu chi phí gọi hàm ảo trên từng dòng dữ liệu.
+\end{enumerate}
+Sau khi sinh kế hoạch vật lý, tham số \texttt{spark.sql.shuffle.partitions} quyết định số lượng tác vụ song song ở giai đoạn sau shuffle. Giá trị quá nhỏ gây dồn tải lên ít luồng CPU và áp lực bộ nhớ (\textit{memory spill}); ngược lại giá trị quá lớn (như mặc định 200) trên tập 590.540 dòng vừa RAM sẽ tạo chi phí điều phối tác vụ (\textit{scheduling overhead}) dư thừa. Thực nghiệm tại Chương 4 sẽ lượng hóa cụ thể điểm tối ưu trong tập $\{2, 4, 8, 16\}$.
+
+\subsubsection{Cơ chế liên thông MongoDB Spark Connector}
+MongoDB Spark Connector phiên bản 10.x sử dụng giao diện \textit{Data Source V2} của Spark SQL. Khi thực thi \texttt{spark.read.format("mongodb")}, connector chia collection nguồn thành nhiều phân vùng logic dựa trên kích thước dữ liệu hoặc trường khóa (ví dụ \texttt{\_id}), cho phép nhiều executor/luồng đọc song song. Việc khai báo trước lược đồ tường minh (\texttt{RAW\_SCHEMA}) giúp loại bỏ chi phí lấy mẫu suy diễn schema ngẫu nhiên và tránh sót các khóa con thưa thớt như \texttt{identity.id\_30} hay \texttt{identity.id\_31}.
+
+\subsection{Ngôn ngữ R trong phân tích và kiểm định thống kê}
+
+Ngôn ngữ R cung cấp hệ thống kiểm định tham số, phi tham số và thư viện ngữ pháp đồ họa \texttt{ggplot2} giúp kiểm toán độc lập các giả thuyết thống kê trước và sau bước làm sạch dữ liệu \cite{rcore2024}. Các công thức nền tảng được sử dụng gồm:
+
+\begin{enumerate}
+  \item \textbf{Kiểm định Mann--Whitney U (Wilcoxon rank-sum):} Dùng để kiểm tra xem hai mẫu độc lập (nhóm gian lận $n_1$ và nhóm hợp lệ $n_0$) có cùng phân phối hay không mà không cần giả định phân phối chuẩn:
+  \begin{equation}
+    U_1 = R_1 - \frac{n_1(n_1 + 1)}{2}, \qquad
+    U = \min(U_1, \; n_1 n_0 - U_1)
+  \end{equation}
+  trong đó $R_1$ là tổng hạng của nhóm gian lận khi gộp chung và xếp hạng toàn bộ $n_1 + n_0$ quan sát.
+
+  \item \textbf{Kiểm định Chi-square ($\chi^2$) và hệ số hiệu ứng Cramér's V:} Với bảng ngẫu nhiên $r \times c$ có tần số quan sát $O_{ij}$ và tần số kỳ vọng $E_{ij} = \frac{R_i C_j}{N}$:
+  \begin{equation}
+    \chi^2 = \sum_{i=1}^{r} \sum_{j=1}^{c} \frac{(O_{ij} - E_{ij})^2}{E_{ij}}, \qquad
+    V = \sqrt{\frac{\chi^2}{N \cdot \min(r - 1, \; c - 1)}}
+  \end{equation}
+  Trong dữ liệu lớn ($N > 50.000$), trị số $p$-value thường tiến rất gần $0$ ngay cả với mối liên hệ yếu; do đó hệ số \textbf{Cramér's V} $\in [0, 1]$ giúp đo chính xác độ lớn hiệu ứng thực chất.
+
+  \item \textbf{Kiểm định Kruskal--Wallis H:} Mở rộng của Mann--Whitney U cho $K \ge 3$ nhóm độc lập (ví dụ so sánh \texttt{TransactionAmt\_repaired} giữa 5 nhóm sản phẩm \texttt{ProductCD}):
+  \begin{equation}
+    H = \frac{12}{N(N+1)} \sum_{k=1}^{K} \frac{R_k^2}{n_k} - 3(N+1)
+  \end{equation}
+
+  \item \textbf{Kiểm định Kolmogorov--Smirnov (KS-test) hai mẫu:} Đo khoảng cách cực đại giữa hai hàm phân phối tích lũy thực nghiệm trước sửa $F_{\text{raw}}(x)$ và sau sửa $F_{\text{rep}}(x)$:
+  \begin{equation}
+    D = \sup_{x} \left| F_{\text{raw}}(x) - F_{\text{rep}}(x) \right|
+  \end{equation}
+  Nếu $p > 0{,}05$ hoặc $D$ rất nhỏ, quy trình điền khuyết được xem là bảo toàn tốt hình dạng phân phối gốc.
+
+  \item \textbf{Hệ số tương quan hạng Spearman ($\rho$) và Bootstrap CI:} Đánh giá mối liên hệ đơn điệu phi tuyến giữa các biến sau làm sạch, và ước lượng khoảng tin cậy 95\% phi tham số qua $B = 200$ lần lấy mẫu có hoàn lại cho độ chênh lệch hiệu năng $\Delta \text{PR-AUC} = \text{PR-AUC}_{M_5} - \text{PR-AUC}_{M_0}$.
+\end{enumerate}
+
+\subsection{Chất lượng dữ liệu, cơ chế dữ liệu khuyết và kỹ thuật Data Repair}
+
+Theo khung lý thuyết của Chu và cộng sự \cite{chu2016data}, chất lượng dữ liệu được đánh giá trên sáu chiều: tính đầy đủ (\textit{completeness}), tính nhất quán (\textit{consistency}), tính hợp lệ (\textit{validity}), tính duy nhất (\textit{uniqueness}), tính chính xác (\textit{accuracy}) và tính kịp thời (\textit{timeliness}).
+
+Đặc biệt đối với dữ liệu khuyết thiếu, Rubin \cite{rubin1976inference} phân loại ba cơ chế phát sinh:
+\begin{itemize}
+  \item \textbf{MCAR (\textit{Missing Completely At Random}):} Xác suất bị khuyết độc lập hoàn toàn với cả giá trị quan sát được lẫn giá trị bị khuyết (ví dụ lỗi rớt gói mạng ngẫu nhiên).
+  \item \textbf{MAR (\textit{Missing At Random}):} Xác suất bị khuyết phụ thuộc vào các biến khác quan sát được. Trong IEEE-CIS, toàn bộ thông tin thiết bị (\texttt{id\_30}, \texttt{id\_31}, \texttt{DeviceType}) bị khuyết 100\% khi \texttt{ProductCD = W}, trong khi \texttt{dist1} bị khuyết 100\% ở các nhóm \texttt{C, H, R, S} — đây là biểu hiện điển hình của cấu trúc khuyết có điều kiện.
+  \item \textbf{MNAR (\textit{Missing Not At Random}):} Xác suất khuyết phụ thuộc vào chính giá trị hoặc hành vi ẩn (ví dụ kẻ gian lận cố tình dùng trình duyệt ẩn danh hoặc chặn thu thập chữ ký thiết bị/email).
+\end{itemize}
+
+Do tồn tại đồng thời MAR và MNAR, nếu chỉ điền khuyết bằng trung vị nhóm thuần túy sẽ vô tình xóa mất thông tin ``vì sao bị khuyết''. Vì vậy, quy trình Data Repair của bài tiểu luận kết hợp năm bước từ làm sạch cấu trúc (khử trùng lặp, chuẩn hóa chuỗi, xử lý ngoại lệ theo phân vị nhóm) đến điền khuyết có điều kiện theo cặp \texttt{(ProductCD, card4)}, đồng thời tạo ra các đặc trưng bảo toàn tín hiệu khuyết gồm biến tổng hợp \texttt{missing\_count} và các biến chỉ báo nhị phân theo từng cột trọng yếu (\textit{per-column missingness indicators}).
+
+\subsection{Các mô hình phân lớp phát hiện gian lận và độ đo mất cân bằng}
+
+\subsubsection{Cơ sở toán học của năm họ thuật toán}
+\begin{enumerate}
+  \item \textbf{Logistic Regression (LR):} Mô hình tuyến tính ước lượng xác suất hậu nghiệm qua hàm sigmoid $\hat{y}_i = \sigma(\mathbf{w}^\top \mathbf{x}_i + b) = \frac{1}{1 + e^{-(\mathbf{w}^\top \mathbf{x}_i + b)}}$ bằng cách cực tiểu hóa hàm mất mát cross-entropy có điều chuẩn L2:
+  \begin{equation}
+    \mathcal{L}_{\text{LR}} = -\frac{1}{N}\sum_{i=1}^{N}\left[y_i \log \hat{y}_i + (1-y_i)\log(1-\hat{y}_i)\right] + \frac{\lambda}{2}\|\mathbf{w}\|_2^2
+  \end{equation}
+
+  \item \textbf{Random Forest (RF) \cite{breiman2001random}:} Huấn luyện độc lập $T$ cây quyết định $h_t(\mathbf{x})$ trên các mẫu bootstrap và tập con đặc trưng ngẫu nhiên tại mỗi nút tách dựa trên độ giảm bất thuần Gini $G(S) = 1 - \sum_{k} p_k^2$, sau đó lấy trung bình xác suất dự báo $\hat{y} = \frac{1}{T}\sum_{t=1}^{T} h_t(\mathbf{x})$.
+
+  \item \textbf{Gradient-Boosted Trees (GBT), XGBoost \cite{chen2016xgboost} và LightGBM \cite{ke2017lightgbm}:} Xây dựng mô hình cộng tính tuần tự $\hat{y}_i^{(t)} = \hat{y}_i^{(t-1)} + \eta f_t(\mathbf{x}_i)$ nhằm cực tiểu hóa hàm mục tiêu điều chuẩn dựa trên khai triển Taylor bậc hai của hàm mất mát $l$:
+  \begin{equation}
+    \tilde{\mathcal{L}}^{(t)} \approx \sum_{i=1}^{N} \left[ g_i f_t(\mathbf{x}_i) + \frac{1}{2} h_i f_t^2(\mathbf{x}_i) \right] + \gamma M + \frac{1}{2}\lambda \sum_{j=1}^{M} w_j^2
+  \end{equation}
+  trong đó $g_i = \partial_{\hat{y}^{(t-1)}} l(y_i, \hat{y}^{(t-1)})$ và $h_i = \partial^2_{\hat{y}^{(t-1)}} l(y_i, \hat{y}^{(t-1)})$ lần lượt là gradient bậc nhất và bậc hai, $M$ là số lá và $w_j$ là trọng số lá. Điểm khác biệt cốt lõi giữa các biến thể: Spark \texttt{GBTClassifier} triển khai boosting phân tán theo kiến trúc RDD/DataFrame; \textbf{XGBoost} áp dụng tách cây theo tầng (\textit{depth-wise}) kèm thuật toán gom trọng số thưa (\textit{sparsity-aware split finding}) và \texttt{hist}; còn \textbf{LightGBM} sử dụng kỹ thuật gom bin histogram kết hợp phát triển cây theo lá tốt nhất (\textit{leaf-wise}) giúp tăng tốc độ và độ chính xác trên dữ liệu bảng lớn.
+\end{enumerate}
+
+\subsubsection{Đánh giá mô hình trên dữ liệu mất cân bằng lớp và chi phí bất đối xứng}
+Davis và Goadrich \cite{davis2006relationship} cùng Saito và Rehmsmeier \cite{saito2015precision} chứng minh rằng trên tập dữ liệu mất cân bằng nặng (lớp dương chỉ chiếm 3,5\%), đường cong ROC có thể cho cảm giác lạc quan giả tạo do mẫu số của tỷ lệ dương tính giả $\text{FPR} = \frac{FP}{FP + TN}$ bị chi phối bởi số lượng $TN$ khổng lồ. Ngược lại, đường cong \textbf{Precision--Recall (PR-AUC)} tập trung trực tiếp vào độ tinh khiết của các cảnh báo $\text{Precision} = \frac{TP}{TP + FP}$ và độ phủ gian lận $\text{Recall} = \frac{TP}{TP + FN}$, phản ánh chính xác chất lượng mô hình trong thực tế vận hành.
+
+Bên cạnh đó, các ngưỡng quyết định mặc định $0{,}5$ thường không tối ưu khi chi phí bỏ sót gian lận ($C_{\text{FN}}$) lớn hơn rất nhiều so với chi phí kiểm duyệt nhầm ($C_{\text{FP}}$). Do vậy, cần kết hợp tối ưu ngưỡng nhạy chi phí (\textit{cost-sensitive thresholding}) và kiểm tra độ hiệu chuẩn xác suất thông qua chỉ số \textbf{Brier Score} \cite{dalpozzolo2015credit}.
+
+\textbf{Ngưỡng tối ưu Bayes nhạy chi phí.} Giả sử mô hình xuất ra xác suất hậu nghiệm được hiệu chuẩn tốt $\hat{p}(\mathbf{x}) = P(y = 1 \mid \mathbf{x})$. Với một giao dịch $\mathbf{x}$, kỳ vọng tổn thất nếu dự đoán \textit{hợp lệ} ($\hat{y} = 0$) là $\mathbb{E}[\text{Loss}(\hat{y}=0)] = C_{\text{FN}} \cdot \hat{p}(\mathbf{x})$, trong khi kỳ vọng tổn thất nếu cảnh báo \textit{gian lận} ($\hat{y} = 1$) là $\mathbb{E}[\text{Loss}(\hat{y}=1)] = C_{\text{FP}} \cdot (1 - \hat{p}(\mathbf{x}))$. Theo lý thuyết quyết định Bayes, nên cảnh báo giao dịch khi và chỉ khi:
+\begin{equation}
+  C_{\text{FP}}(1 - \hat{p}(\mathbf{x})) \le C_{\text{FN}}\,\hat{p}(\mathbf{x})
+  \iff
+  \hat{p}(\mathbf{x}) \ge \tau_{\text{Bayes}} = \frac{C_{\text{FP}}}{C_{\text{FN}} + C_{\text{FP}}}
+\end{equation}
+Thay ma trận chi phí thực nghiệm của bài tiểu luận ($C_{\text{FN}} = 150$, $C_{\text{FP}} = 5$), ngưỡng lý thuyết đạt $\tau_{\text{Bayes}} = \frac{5}{150 + 5} \approx 0{,}0323$. Do xác suất thực tế từ mô hình cây tăng cường vẫn có độ lệch hiệu chuẩn nhỏ ở đuôi thấp, ngưỡng tối ưu thực nghiệm thường nằm sát quanh vùng $[0{,}03;\; 0{,}06]$ — hoàn toàn phù hợp với kết quả $\tau^* = 0{,}050$ ghi nhận tại Chương 4.
+
+\textbf{Phân rã chỉ số Brier Score.} Để kiểm định xem $\hat{p}_i$ có phản ánh đúng tần suất gian lận thực sự hay không trước khi áp dụng ngưỡng chi phí, Brier Score được phân rã theo Murphy thành ba thành phần:
+\begin{equation}
+\begin{aligned}
+  \text{Brier} = \frac{1}{N}\sum_{i=1}^{N}(\hat{p}_i - y_i)^2
+  &= \underbrace{\frac{1}{N}\sum_{k=1}^{K} n_k(\bar{p}_k - \bar{o}_k)^2}_{\text{Reliability (độ lệch hiệu chuẩn)}}
+   - \underbrace{\frac{1}{N}\sum_{k=1}^{K} n_k(\bar{o}_k - \bar{y})^2}_{\text{Resolution (độ phân tách)}} \\
+  &\quad + \underbrace{\bar{y}(1 - \bar{y})}_{\text{Uncertainty (bất định nền)}}
+\end{aligned}
+\end{equation}
+trong đó $K$ là số khoảng xác suất, $n_k$ là số mẫu, $\bar{p}_k$ là xác suất dự báo trung bình và $\bar{o}_k$ là tỷ lệ gian lận thực tế trong khoảng $k$. Trên lát cắt kiểm thử 20\% cuối ($N = 118.487$, $4.072$ giao dịch gian lận, $\bar{y}_{\text{test}} = 0{,}03437$), thành phần bất định nền là $0{,}03319$ (toàn tập đạt $0{,}03377$ với $\bar{y} = 0{,}03499$); do đó việc LightGBM đạt $\text{Brier} = 0{,}0230$ (giảm 30,66\% dưới mức bất định tập kiểm thử và 31,9\% so với toàn tập) chứng tỏ mô hình vừa có độ phân tách cao vừa giữ độ hiệu chuẩn xác suất tin cậy.
+
+\section{CÔNG TRÌNH LIÊN QUAN}
+
+Các nghiên cứu nền tảng liên quan trực tiếp đến bài toán phát hiện gian lận, làm sạch dữ liệu cho học máy và xử lý dữ liệu lớn được tổng hợp thành bốn nhóm chính và đối chiếu tại Bảng~\ref{tab:related_works}:
+
+\begin{itemize}
+  \item \textbf{Nhóm 1 -- Phát hiện gian lận giao dịch và bài toán mất cân bằng:} Dal Pozzolo và cộng sự \cite{dalpozzolo2015credit} phân tích các bài học thực tiễn khi triển khai phát hiện gian lận thẻ tín dụng như trôi dạt khái niệm theo thời gian (\textit{concept drift}), chia tập theo mốc thời gian thay vì chia ngẫu nhiên để tránh rò rỉ dữ liệu tương lai, và sử dụng độ đo theo Top-$K$ cảnh báo phù hợp với năng lực đội ngũ kiểm duyệt. Bộ chuẩn \textbf{IEEE-CIS Fraud Detection} \cite{ieeecis2019} do Vesta Corporation phát hành cung cấp dữ liệu thực tế quy mô lớn với nhiều biến định danh bị khuyết, trở thành điểm chuẩn cho hàng loạt nghiên cứu kết hợp mô hình tăng cường độ dốc và xử lý đặc trưng khuyết. Davis và Goadrich \cite{davis2006relationship} cùng Saito và Rehmsmeier \cite{saito2015precision} đặt nền móng lý thuyết cho việc ưu tiên PR-AUC thay vì ROC-AUC trên dữ liệu mất cân bằng.
+  \item \textbf{Nhóm 2 -- Làm sạch dữ liệu tự động và tác động lên học máy:} Chu và cộng sự \cite{chu2016data} tổng quan các phương pháp phát hiện và sửa lỗi dữ liệu dựa trên quy tắc, ràng buộc toàn vẹn và thống kê. Rekatsinas và cộng sự \cite{rekatsinas2017holoclean} đề xuất \textbf{HoloClean} kết hợp suy diễn xác suất để tự động sửa lỗi dữ liệu; Krishnan và cộng sự \cite{krishnan2016activeclean} đề xuất \textbf{ActiveClean} ưu tiên làm sạch các mẫu ảnh hưởng mạnh đến gradient của mô hình dự báo. Đặc biệt, công trình quy mô lớn \textbf{CleanML} của Li và cộng sự \cite{li2021cleanml} khảo sát tác động của 5 loại lỗi (khuyết thiếu, ngoại lệ, trùng lặp, sai lệch định dạng, nhiễu nhãn) trên nhiều bộ dữ liệu thực tế, chỉ ra một phát hiện quan trọng: việc điền khuyết thiếu một cách máy móc có thể làm giảm độ chính xác của một số mô hình nếu làm mất cấu trúc khuyết MNAR của Rubin \cite{rubin1976inference}.
+  \item \textbf{Nhóm 3 -- Các mô hình học máy trên dữ liệu bảng và khả năng diễn giải:} Breiman \cite{breiman2001random} đặt nền móng cho Random Forest; Chen và Guestrin \cite{chen2016xgboost} cùng Ke và cộng sự \cite{ke2017lightgbm} đưa XGBoost và LightGBM trở thành tiêu chuẩn vàng cho dữ liệu bảng quy mô lớn; Lundberg và Lee \cite{lundberg2017unified} thống nhất khung đo lường đóng góp đặc trưng để giải thích quyết định mô hình.
+  \item \textbf{Nhóm 4 -- Hệ sinh thái lưu trữ NoSQL và tính toán phân tán:} Zaharia và cộng sự \cite{zaharia2016apache} giới thiệu kiến trúc Spark thống nhất xử lý lô và học máy phân tán; hệ thống tài liệu MongoDB \cite{mongodb_docs} cùng các nền tảng thống kê R \cite{rcore2024} hình thành ngăn xếp công nghệ chuẩn cho phân tích dữ liệu bán cấu trúc.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng đối chiếu tổng hợp các nhóm công trình liên quan và đề tài đề xuất.}
+\label{tab:related_works}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.0cm} c c c c c c}
+\toprule
+\textbf{Nghiên cứu / Hệ thống} & \textbf{NoSQL lồng nhau} & \textbf{Xử lý PySpark} & \textbf{Data Repair có vết} & \textbf{Kiểm toán R} & \textbf{Ablation / Chi phí} & \textbf{Prototype Audit} \\
+\midrule
+Dal Pozzolo et al. \cite{dalpozzolo2015credit} & -- & -- & -- & -- & \checkmark & -- \\
+HoloClean \cite{rekatsinas2017holoclean} & -- & -- & \checkmark & -- & -- & -- \\
+ActiveClean \cite{krishnan2016activeclean} & -- & -- & \checkmark & -- & \checkmark & -- \\
+CleanML \cite{li2021cleanml} & -- & -- & \checkmark & -- & \checkmark & -- \\
+Apache Spark MLlib \cite{zaharia2016apache} & -- & \checkmark & -- & -- & -- & -- \\
+XGBoost / LightGBM \cite{chen2016xgboost,ke2017lightgbm} & -- & -- & -- & -- & \checkmark & -- \\
+\midrule
+\textbf{Hệ thống đề xuất (Tiểu luận)} & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{CÁC VẤN ĐỀ TỒN ĐỌNG}
+
+Tổng hợp từ các công trình đã khảo sát ở Mục 2.2, năm khoảng trống kỹ thuật thực tiễn được xác định làm động lực trực tiếp cho thiết kế ở Chương 3:
+\begin{enumerate}
+  \item \textbf{Tách rời giữa bước làm sạch dữ liệu và mô hình học máy:} Đa số giải pháp gian lận xem tiền xử lý là các lệnh điền 0 hoặc trung bình rời rạc, không đo lường sai số khôi phục nội tại và không thực hiện nghiên cứu lược bỏ (\textit{ablation}) để tách bạch đóng góp của từng bước sửa lỗi.
+  \item \textbf{Bỏ qua hiệu ứng phản tác dụng của việc điền khuyết thiếu trên dữ liệu MNAR:} Như CleanML \cite{li2021cleanml} đã cảnh báo, việc lấp đầy các giá trị khuyết (ví dụ \texttt{dist1} khuyết gần 60\% hoặc thông tin thiết bị khuyết 76\%--87\%) mà không giữ lại biến đếm khuyết (\texttt{missing\_count}) hoặc chỉ báo khuyết từng cột dễ làm mờ tín hiệu hành vi gian lận.
+  \item \textbf{Thiếu kiểm toán thống kê độc lập:} Nhiều đường ống Python tự động biến đổi phân phối dữ liệu mà không kiểm định bằng R (như KS-test, Mann--Whitney U, Cramér's V hay Bootstrap CI) để chứng minh dữ liệu sau sửa không bị méo phân phối một cách vô kiểm soát.
+  \item \textbf{Thiếu tách biệt chi phí thực tế và rò rỉ thời gian:} Việc dùng ngưỡng mặc định $0{,}5$ và chia ngẫu nhiên $k$-fold dễ đánh giá quá cao độ chính xác và không phản ánh bài toán tối ưu chi phí vận hành ($C_{\text{FN}} \gg C_{\text{FP}}$).
+  \item \textbf{Chưa khép kín tới tầng lưu trữ NoSQL và Prototype kiểm duyệt:} Các thử nghiệm nghiên cứu thường dừng ở file CSV cục bộ thay vì vận hành trên cụm MongoDB thực tế kèm giao diện tra cứu, xem vết \texttt{repair\_flags} và ghi nhận phản hồi kiểm duyệt vào nhật ký kiểm toán.
+\end{enumerate}
+
+\section{TỔNG KẾT CHƯƠNG 2}
+
+Chương 2 đã hệ thống hóa cơ sở lý thuyết chuyên sâu từ tầng lưu trữ MongoDB/WiredTiger, động cơ thực thi PySpark/Catalyst, các phép kiểm định thống kê trong R, cơ chế dữ liệu khuyết MCAR/MAR/MNAR, mô hình toán học của năm thuật toán phân lớp cho đến tổng quan 16 tài liệu tham khảo (đối chiếu 6 nhóm công trình tiêu biểu ở Bảng~\ref{tab:related_works}). Từ năm khoảng trống tồn đọng đã chỉ ra, Chương 3 sẽ trình bày thiết kế chi tiết pipeline, từ điển dữ liệu, giả mã thuật toán, đặc tả REST API và hệ thống sơ đồ tương tác.

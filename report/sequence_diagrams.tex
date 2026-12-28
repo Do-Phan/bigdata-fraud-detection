@@ -1,0 +1,219 @@
+% ==============================================================================
+% 5 Sequence Diagram + 1 State Diagram vẽ bằng pure TikZ
+% ==============================================================================
+
+% --- Hình 3.2: Luồng xử lý chính (Ingest -> Repair -> Train -> Top 30k -> R Audit) ---
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!8, thick, minimum width=2.4cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+  lifeline/.style={dashed, thick, color=gray!70},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, color=black!85},
+  ret/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=teal!60!black},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+]
+  \node[actor] (src) at (0,0) {Nguồn CSV\\(IEEE-CIS)};
+  \node[actor] (mdb) at (4.0,0) {MongoDB Atlas\\(raw / repaired)};
+  \node[actor] (spk) at (8.2,0) {PySpark\\(Colab)};
+  \node[actor] (rlang) at (12.4,0) {Script R\\(Thống kê)};
+
+  \foreach \x in {0, 4.0, 8.2, 12.4} {
+    \draw[lifeline] (\x,-0.45) -- (\x,-7.8);
+  }
+
+  \draw[msg] (0,-1.1) -- node[above, lbl]{1. Nạp batch 5k docs (\texttt{insert\_many})} (4.0,-1.1);
+  \draw[ret] (4.0,-1.7) -- node[above, lbl]{2. Xác nhận 590.540 docs \& Index} (0,-1.7);
+
+  \draw[msg] (8.2,-2.4) -- node[above, lbl]{3. Đọc \texttt{raw\_transactions} (\texttt{RAW\_SCHEMA})} (4.0,-2.4);
+  \draw[ret] (4.0,-3.0) -- node[above, lbl]{4. Spark DataFrame phân vùng} (8.2,-3.0);
+
+  \draw[msg] (8.2,-3.7) -- ++(1.4,0) |- (8.2,-4.4)
+    node[pos=0.25, right, lbl, align=left]{5. Data Repair M0--M5\\+ Huấn luyện 5 mô hình\\+ Benchmark hệ thống};
+
+  \draw[msg] (8.2,-5.2) -- node[above, lbl]{6. Ghi Top 30k vào \texttt{repaired\_transactions}} (4.0,-5.2);
+  \draw[ret] (4.0,-5.8) -- node[above, lbl]{7. Xác nhận ghi \& tạo Index} (8.2,-5.8);
+
+  \draw[msg] (8.2,-6.5) -- node[above, lbl]{8. Xuất CSV mẫu \& bảng độ đo} (12.4,-6.5);
+  \draw[msg] (12.4,-7.1) -- ++(1.3,0) |- (12.4,-7.6)
+    node[pos=0.25, right, lbl, align=left]{9. Kiểm định R \&\\xuất biểu đồ};
+\end{tikzpicture}%
+}
+\caption{Sequence Diagram luồng xử lý chính: Nạp dữ liệu, PySpark Data Repair, huấn luyện và kiểm định R.}
+\label{fig:seq_main}
+\end{figure}
+
+% --- Hình 3.3: Luồng người dùng tra cứu giao dịch ---
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!8, thick, minimum width=2.4cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+  lifeline/.style={dashed, thick, color=gray!70},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, color=black!85},
+  ret/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=teal!60!black},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+]
+  \node[actor] (usr) at (0,0) {Chuyên viên\\kiểm duyệt};
+  \node[actor] (ui)  at (4.0,0) {Streamlit\\Prototype};
+  \node[actor] (api) at (8.2,0) {FastAPI\\Backend};
+  \node[actor] (mdb) at (12.4,0) {MongoDB Atlas\\(\texttt{repaired\_transactions})};
+
+  \foreach \x in {0, 4.0, 8.2, 12.4} {
+    \draw[lifeline] (\x,-0.45) -- (\x,-7.6);
+  }
+
+  \draw[msg] (0,-1.1) -- node[above, lbl]{1. Chọn bộ lọc rủi ro / \texttt{ProductCD}} (4.0,-1.1);
+  \draw[msg] (4.0,-1.8) -- node[above, lbl]{2. \texttt{GET /api/v1/transactions?min\_risk=...}} (8.2,-1.8);
+  \draw[msg] (8.2,-2.5) -- node[above, lbl]{3. Truy vấn lọc + \texttt{IXSCAN} \texttt{fraud\_score}} (12.4,-2.5);
+  \draw[ret] (12.4,-3.2) -- node[above, lbl]{4. Danh sách document phù hợp} (8.2,-3.2);
+  \draw[ret] (8.2,-3.9) -- node[above, lbl]{5. HTTP 200 JSON danh sách} (4.0,-3.9);
+  \draw[ret] (4.0,-4.6) -- node[above, lbl]{6. Hiển thị bảng giao dịch nghi ngờ} (0,-4.6);
+
+  \draw[msg] (0,-5.3) -- node[above, lbl]{7. Mở Tab 4 xem thống kê \texttt{ProductCD}} (4.0,-5.3);
+  \draw[msg] (4.0,-6.0) -- node[above, lbl]{8. \texttt{GET /api/v1/stats/by-product}} (8.2,-6.0);
+  \draw[msg] (8.2,-6.7) -- node[above, lbl]{9. \texttt{aggregate(\$group by ProductCD)}} (12.4,-6.7);
+  \draw[ret] (12.4,-7.3) -- node[above, lbl]{10. Bảng thống kê rủi ro theo nhóm} (4.0,-7.3);
+\end{tikzpicture}%
+}
+\caption{Sequence Diagram luồng tra cứu giao dịch rủi ro cao và thống kê theo \texttt{ProductCD}.}
+\label{fig:seq_query}
+\end{figure}
+
+% --- Hình 3.4: Luồng xử lý ngoại lệ & cập nhật kết quả ---
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!8, thick, minimum width=2.3cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+  lifeline/.style={dashed, thick, color=gray!70},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, color=black!85},
+  ret/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=teal!60!black},
+  err/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=red!70!black},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+]
+  \node[actor] (usr) at (0,0) {Chuyên viên};
+  \node[actor] (ui)  at (3.6,0) {Streamlit};
+  \node[actor] (api) at (7.4,0) {FastAPI\\Backend};
+  \node[actor] (rep) at (11.2,0) {\texttt{repaired\_}\\ \texttt{transactions}};
+  \node[actor] (aud) at (14.6,0) {\texttt{review\_}\\ \texttt{audit\_logs}};
+
+  \foreach \x in {0, 3.6, 7.4, 11.2, 14.6} {
+    \draw[lifeline] (\x,-0.45) -- (\x,-7.9);
+  }
+
+  \draw[msg] (0,-1.1) -- node[above, lbl]{1. Gửi trạng thái mới \& ghi chú} (3.6,-1.1);
+  \draw[msg] (3.6,-1.8) -- node[above, lbl]{2. \texttt{PATCH /transactions/\{id\}/review}} (7.4,-1.8);
+
+  \draw[thick, color=gray!75] (-0.5,-2.3) rectangle (15.4,-7.5);
+  \node[fill=gray!20, font=\scriptsize\bfseries, anchor=north west] at (-0.5,-2.3) {alt [Kiểm tra hợp lệ Pydantic \& tồn tại ID]};
+
+  \draw[err] (7.4,-3.45) -- node[above, lbl]{\textcolor{red!70!black}{3a. Payload sai hoặc ID không tồn tại (422 / 404)}} (3.6,-3.45);
+  \draw[err] (3.6,-4.05) -- node[above, lbl]{\textcolor{red!70!black}{Hiển thị thông báo lỗi ngoại lệ}} (0,-4.05);
+
+  \draw[dashed, thick, color=gray!60] (-0.5,-4.45) -- (15.4,-4.45);
+  \node[font=\scriptsize\itshape, anchor=west] at (-0.3,-4.75) {[Dữ liệu hợp lệ]};
+
+  \draw[msg] (7.4,-5.1) -- node[above, lbl]{3b. \texttt{update\_one} (\texttt{review\_status})} (11.2,-5.1);
+  \draw[ret] (11.2,-5.7) -- node[above, lbl]{4. Xác nhận cập nhật} (7.4,-5.7);
+  \draw[msg] (7.4,-6.3) -- node[above, lbl]{5. \texttt{insert\_one} nhật ký kiểm toán} (14.6,-6.3);
+  \draw[ret] (7.4,-7.0) -- node[above, lbl]{6. HTTP 200 OK \& làm mới giao diện} (0,-7.0);
+\end{tikzpicture}%
+}
+\caption{Sequence Diagram luồng xử lý ngoại lệ và cập nhật trạng thái kiểm duyệt.}
+\label{fig:seq_update}
+\end{figure}
+
+% --- Hình 3.5: Luồng đánh giá nội tại Data Repair trên 2 lát cắt bơm lỗi ---
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!8, thick, minimum width=2.4cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+  lifeline/.style={dashed, thick, color=gray!70},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, color=black!85},
+  ret/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=teal!60!black},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+]
+  \node[actor] (flt) at (0,0) {\texttt{flat\_df}\\(Dữ liệu gốc)};
+  \node[actor] (inj) at (4.2,0) {Bộ bơm nhiễu\\(Slice A \& B)};
+  \node[actor] (rep) at (8.5,0) {\texttt{apply\_data\_repair}\\(PySpark)};
+  \node[actor] (evl) at (12.8,0) {Đánh giá nội tại\\\& Xuất CSV};
+
+  \foreach \x in {0, 4.2, 8.5, 12.8} {
+    \draw[lifeline] (\x,-0.45) -- (\x,-6.8);
+  }
+
+  \draw[msg] (0,-1.1) -- node[above, lbl]{1. Trích 2 lát cắt sạch (20k số, 20k chuỗi)} (4.2,-1.1);
+  \draw[msg] (4.2,-1.8) -- ++(1.4,0) |- (4.2,-2.5)
+    node[pos=0.25, right, lbl, align=left]{2. Bơm 10\% missing, 5\% âm,\\10\% nhiễu chuỗi, 5\% trùng};
+  \draw[msg] (4.2,-3.2) -- node[above, lbl]{3. \texttt{to\_spark\_clean} (chuyển chuỗi \texttt{NaN} $\rightarrow$ \texttt{NULL})} (8.5,-3.2);
+  \draw[msg] (8.5,-3.9) -- ++(1.4,0) |- (8.5,-4.6)
+    node[pos=0.25, right, lbl, align=left]{4. Chuẩn hóa \texttt{isnan},\\khử trùng \& điền nhóm};
+  \draw[ret] (8.5,-5.3) -- node[above, lbl]{5. Tập đã sửa (\texttt{assert} không còn \texttt{NaN})} (12.8,-5.3);
+  \draw[msg] (4.2,-6.0) -- node[above, lbl]{6. Đối chiếu Ground Truth $\rightarrow$ \texttt{MAE, RMSE, Acc, F1}} (12.8,-6.0);
+\end{tikzpicture}%
+}
+\caption{Sequence Diagram luồng kiểm chứng nội tại Data Repair trên hai lát cắt độc lập.}
+\label{fig:seq_ablation}
+\end{figure}
+
+% --- Hình 3.6: Luồng kiểm toán thống kê R mở rộng ---
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!8, thick, minimum width=2.4cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+  lifeline/.style={dashed, thick, color=gray!70},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, color=black!85},
+  ret/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=teal!60!black},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+]
+  \node[actor] (drv) at (0,0) {Google Drive\\(\texttt{exports/*.csv})};
+  \node[actor] (r1)  at (4.3,0) {\texttt{Rscript}\\(Kiểm định)};
+  \node[actor] (gg)  at (8.6,0) {\texttt{ggplot2}\\(300 DPI)};
+  \node[actor] (rep) at (12.8,0) {Báo cáo LaTeX\\\& Streamlit};
+
+  \foreach \x in {0, 4.3, 8.6, 12.8} {
+    \draw[lifeline] (\x,-0.45) -- (\x,-6.4);
+  }
+
+  \draw[msg] (0,-1.1) -- node[above, lbl]{1. Đọc \texttt{repair\_audit\_sample}, \texttt{ablation}, \texttt{curves}} (4.3,-1.1);
+  \draw[msg] (4.3,-1.8) -- ++(1.5,0) |- (4.3,-2.5)
+    node[pos=0.25, right, lbl, align=left]{2. Mann--Whitney, $\chi^2$, KS,\\Kruskal--Wallis, Cramér's V,\\Spearman Correlation};
+  \draw[ret] (4.3,-3.3) -- node[above, lbl]{3. Ghi \texttt{r\_statistical\_tests.csv} \& \texttt{r\_extended\_tests.csv}} (0,-3.3);
+  \draw[msg] (4.3,-4.1) -- node[above, lbl]{4. Truyền dữ liệu tổng hợp vẽ đồ thị} (8.6,-4.1);
+  \draw[msg] (8.6,-4.9) -- node[above, lbl]{5. Lưu các biểu đồ PNG vào \texttt{report/figures/}} (12.8,-4.9);
+  \draw[ret] (0,-5.7) -- node[above, lbl]{6. Nhúng số liệu thật vào Chương 4 \& Tab 1 UI} (12.8,-5.7);
+\end{tikzpicture}%
+}
+\caption{Sequence Diagram luồng kiểm toán thống kê và trực quan hóa độc lập bằng ngôn ngữ R.}
+\label{fig:seq_r_audit}
+\end{figure}
+
+% --- Hình 3.7: State Diagram vòng đời xử lý giao dịch ---
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=1.6cm and 2.2cm,
+  st/.style={rectangle, rounded corners=6pt, draw=teal!65!black, fill=teal!6, thick, minimum width=3.3cm, minimum height=1.0cm, align=center, font=\footnotesize\bfseries},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+  \node[st, fill=gray!12, draw=gray!70!black] (raw) {Raw Ingested\\(\texttt{raw\_transactions})};
+  \node[st, right=3.4cm of raw] (rep) {Repaired \& Scored\\(\texttt{review\_status = pending})};
+  \node[st, below=1.9cm of rep] (need) {Needs Review\\(\texttt{needs\_review})};
+  \node[st, left=2.0cm of need, fill=red!8, draw=red!65!black] (fraud) {Confirmed Fraud\\(\texttt{confirmed\_fraud})};
+  \node[st, right=2.0cm of need, fill=green!8, draw=green!55!black] (fp) {False Positive\\(\texttt{false\_positive})};
+
+  \draw[arr] (raw) -- node[above, font=\scriptsize, align=center]{PySpark Repair\\+ GBT} (rep);
+  \draw[arr] (rep.south) -- node[right, font=\scriptsize, xshift=1pt]{Cần thêm bằng chứng} (need.north);
+  \draw[arr] ([xshift=-0.85cm]rep.south) -- ++(0,-0.62) -| node[pos=0.25, above, font=\scriptsize]{Chuyên viên xác nhận} (fraud.north);
+  \draw[arr] ([xshift=0.85cm]rep.south) -- ++(0,-0.62) -| node[pos=0.25, above, font=\scriptsize]{Cảnh báo nhầm} (fp.north);
+  \draw[arr] (need) -- node[above, font=\scriptsize]{Xác nhận} (fraud);
+  \draw[arr] (need) -- node[above, font=\scriptsize]{Bác bỏ} (fp);
+\end{tikzpicture}%
+}
+\caption{State Diagram vòng đời dữ liệu và trạng thái kiểm duyệt của một giao dịch.}
+\label{fig:state_lifecycle}
+\end{figure}

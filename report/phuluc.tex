@@ -1,0 +1,781 @@
+\appendix
+
+\chapter{TỪ ĐIỂN DỮ LIỆU ĐẦY ĐỦ VÀ MẪU DOCUMENT MONGODB}
+
+\section{THỐNG KÊ TOÀN BỘ 48 TRƯỜNG DỮ LIỆU LÕI (\texorpdfstring{$N = 590.540$}{N = 590.540})}
+
+Bảng~\ref{tab:full_dict} liệt kê đầy đủ kiểu dữ liệu, số lượng và tỷ lệ khuyết thiếu thực tế, số lượng giá trị phân biệt và khoảng giá trị quan sát được trên toàn tập huấn luyện IEEE-CIS Fraud Detection (590.540 giao dịch, 48 trường lõi gồm khóa chính \texttt{TransactionID} và 47 thuộc tính).
+
+{\widetablesize
+\begin{longtable}{L{2.9cm} L{1.6cm} r r r L{4.2cm}}
+\caption{Từ điển dữ liệu 48 trường lõi sau hợp nhất \texttt{train\_transaction} và \texttt{train\_identity}.}
+\label{tab:full_dict}\\
+\toprule
+\textbf{Tên trường} & \textbf{Kiểu} & \textbf{Số khuyết} & \textbf{Tỷ lệ (\%)} & \textbf{Duy nhất} & \textbf{Tóm tắt phân bố / Giá trị phổ biến} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tên trường} & \textbf{Kiểu} & \textbf{Số khuyết} & \textbf{Tỷ lệ (\%)} & \textbf{Duy nhất} & \textbf{Tóm tắt phân bố / Giá trị phổ biến} \\
+\midrule
+\endhead
+\texttt{TransactionID} & int64 & 0 & 0,00 & 590.540 & Khóa chính (2987000 -- 3577539) \\
+\texttt{isFraud} & int/float & 0 & 0,00 & 2 & min=0,00; med=0,00; max=1,00 \\
+\texttt{TransactionDT} & int/float & 0 & 0,00 & 573.349 & min=86400; med=7306527,5; max=15811131 \\
+\texttt{TransactionAmt} & int/float & 0 & 0,00 & 20.902 & min=0,25; med=68,77; max=31937,39 \\
+\texttt{ProductCD} & string & 0 & 0,00 & 5 & top: W, C \\
+\texttt{card1} & int/float & 0 & 0,00 & 13.553 & min=1000,00; med=9678,00; max=18396,00 \\
+\texttt{card2} & int/float & 8.933 & 1,51 & 500 & min=100,00; med=361,00; max=600,00 \\
+\texttt{card3} & int/float & 1.565 & 0,27 & 114 & min=100,00; med=150,00; max=231,00 \\
+\texttt{card4} & string & 1.577 & 0,27 & 4 & top: visa, mastercard \\
+\texttt{card5} & int/float & 4.259 & 0,72 & 119 & min=100,00; med=226,00; max=237,00 \\
+\texttt{card6} & string & 1.571 & 0,27 & 4 & top: debit, credit \\
+\texttt{addr1} & int/float & 65.706 & 11,13 & 332 & min=100,00; med=299,00; max=540,00 \\
+\texttt{addr2} & int/float & 65.706 & 11,13 & 74 & min=10,00; med=87,00; max=102,00 \\
+\texttt{dist1} & int/float & 352.271 & 59,65 & 2.651 & min=0,00; med=8,00; max=10286,00 \\
+\texttt{dist2} & int/float & 552.913 & 93,63 & 1.751 & min=0,00; med=37,00; max=11623,00 \\
+\texttt{P\_emaildomain} & string & 94.456 & 15,99 & 59 & top: gmail.com, yahoo.com \\
+\texttt{R\_emaildomain} & string & 453.249 & 76,75 & 60 & top: gmail.com, hotmail.com \\
+\texttt{C1} & int/float & 0 & 0,00 & 1.657 & min=0,00; med=1,00; max=4685,00 \\
+\texttt{C2} & int/float & 0 & 0,00 & 1.216 & min=0,00; med=1,00; max=5691,00 \\
+\texttt{C4} & int/float & 0 & 0,00 & 1.260 & min=0,00; med=0,00; max=2253,00 \\
+\texttt{C6} & int/float & 0 & 0,00 & 1.328 & min=0,00; med=1,00; max=2253,00 \\
+\texttt{C8} & int/float & 0 & 0,00 & 1.253 & min=0,00; med=0,00; max=3331,00 \\
+\texttt{C13} & int/float & 0 & 0,00 & 1.597 & min=0,00; med=3,00; max=2918,00 \\
+\texttt{C14} & int/float & 0 & 0,00 & 1.108 & min=0,00; med=1,00; max=1429,00 \\
+\texttt{D1} & int/float & 1.269 & 0,21 & 641 & min=0,00; med=3,00; max=640,00 \\
+\texttt{D2} & int/float & 280.797 & 47,55 & 641 & min=0,00; med=97,00; max=640,00 \\
+\texttt{D3} & int/float & 262.878 & 44,51 & 649 & min=0,00; med=8,00; max=819,00 \\
+\texttt{D4} & int/float & 168.922 & 28,60 & 808 & min=-122,00; med=26,00; max=869,00 \\
+\texttt{D10} & int/float & 76.022 & 12,87 & 818 & min=0,00; med=15,00; max=876,00 \\
+\texttt{D15} & int/float & 89.113 & 15,09 & 859 & min=-83,00; med=52,00; max=879,00 \\
+\texttt{M1} & string & 271.100 & 45,91 & 2 & top: T, F \\
+\texttt{M2} & string & 271.100 & 45,91 & 2 & top: T, F \\
+\texttt{M3} & string & 271.100 & 45,91 & 2 & top: T, F \\
+\texttt{M4} & string & 281.444 & 47,66 & 3 & top: M0, M2 \\
+\texttt{M6} & string & 169.360 & 28,68 & 2 & top: F, T \\
+\texttt{DeviceType} & string & 449.730 & 76,16 & 2 & top: desktop, mobile \\
+\texttt{DeviceInfo} & string & 471.874 & 79,91 & 1.786 & top: Windows, iOS Device \\
+\texttt{id\_12} & string & 446.307 & 75,58 & 2 & top: NotFound, Found \\
+\texttt{id\_15} & string & 449.555 & 76,13 & 3 & top: Found, New \\
+\texttt{id\_23} & string & 585.371 & 99,12 & 3 & top: IP\_PROXY:\allowbreak TRANSPARENT, ANONYMOUS \\
+\texttt{id\_30} & string & 512.975 & 86,87 & 75 & top: Windows 10, Windows 7 \\
+\texttt{id\_31} & string & 450.258 & 76,25 & 130 & top: chrome 63.0, mobile safari 11.0 \\
+\texttt{id\_33} & string & 517.251 & 87,59 & 260 & top: 1920x1080, 1366x768 \\
+\texttt{id\_34} & string & 512.735 & 86,82 & 4 & top: match\_status:2, match\_status:1 \\
+\texttt{id\_35} & string & 449.555 & 76,13 & 2 & top: T, F \\
+\texttt{id\_36} & string & 449.555 & 76,13 & 2 & top: F, T \\
+\texttt{id\_37} & string & 449.555 & 76,13 & 2 & top: T, F \\
+\texttt{id\_38} & string & 449.555 & 76,13 & 2 & top: F, T \\
+\bottomrule
+\end{longtable}
+}
+
+\section{PHÂN BỐ GIAO DỊCH THEO 24 GIỜ VÀ MA TRẬN TƯƠNG QUAN SPEARMAN}
+
+Bảng~\ref{tab:hourly_full} cung cấp số liệu đầy đủ 24 giờ từ toàn bộ 590.540 giao dịch, và Bảng~\ref{tab:spearman_mat} trình bày ma trận tương quan hạng Spearman thu được từ tập mẫu kiểm toán R ($n = 58.963$).
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê lưu lượng, tỷ lệ gian lận và giá trị giao dịch trung bình theo 24 giờ ($N = 590.540$).}
+\label{tab:hourly_full}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{rrrr|rrrr}
+\toprule
+\textbf{Giờ} & \textbf{Số GD} & \textbf{Gian lận (\%)} & \textbf{Mean Amt} & \textbf{Giờ} & \textbf{Số GD} & \textbf{Gian lận (\%)} & \textbf{Mean Amt} \\
+\midrule
+0  & 37.795 & 3,14\%  & 123,31 & 12 & 12.451 & 3,04\% & 131,09 \\
+1  & 32.797 & 3,13\%  & 116,03 & 13 & 20.315 & 2,29\% & 144,01 \\
+2  & 26.732 & 3,75\%  & 111,33 & 14 & 28.328 & 2,42\% & 146,10 \\
+3  & 20.802 & 3,83\%  & 106,60 & 15 & 33.859 & 2,54\% & 150,37 \\
+4  & 14.839 & 5,19\%  & 102,96 & 16 & 38.698 & 2,95\% & 145,53 \\
+5  & 9.701  & 7,03\%  & 105,26 & 17 & 40.723 & 3,15\% & 151,04 \\
+6  & 6.007  & 7,77\%  & 105,72 & 18 & 41.639 & 3,52\% & 147,59 \\
+7  & 3.704  & \textbf{10,61\%} & 113,86 & 19 & \textbf{42.115} & 3,47\% & 143,64 \\
+8  & 2.591  & 9,30\%  & 125,44 & 20 & 41.782 & 3,43\% & 144,56 \\
+9  & 2.479  & 9,00\%  & 144,52 & 21 & 41.641 & 3,40\% & 140,92 \\
+10 & 3.627  & 5,32\%  & 132,44 & 22 & 41.139 & 3,27\% & 136,07 \\
+11 & 6.827  & 3,88\%  & 122,98 & 23 & 39.949 & 3,70\% & 130,16 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Ma trận hệ số tương quan hạng Spearman $\rho$ giữa các biến số sau Data Repair ($n = 58.963$).}
+\label{tab:spearman_mat}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Biến} & \texttt{isFraud} & \texttt{TransactionAmt} & \texttt{missing\_count} & \texttt{card2} & \texttt{addr1} & \texttt{dist1} \\
+\midrule
+\texttt{isFraud} & 1,000 & $-0{,}003$ & $-0{,}029$ & $+0{,}007$ & $+0{,}003$ & $+0{,}051$ \\
+\texttt{TransactionAmt\_repaired} & $-0{,}003$ & 1,000 & $+0{,}038$ & $+0{,}015$ & $+0{,}005$ & $-0{,}084$ \\
+\texttt{missing\_count} & $-0{,}029$ & $+0{,}038$ & 1,000 & $-0{,}043$ & $-0{,}013$ & $-0{,}279$ \\
+\texttt{card2\_repaired} & $+0{,}007$ & $+0{,}015$ & $-0{,}043$ & 1,000 & $+0{,}030$ & $+0{,}033$ \\
+\texttt{addr1\_repaired} & $+0{,}003$ & $+0{,}005$ & $-0{,}013$ & $+0{,}030$ & 1,000 & $-0{,}022$ \\
+\texttt{dist1\_repaired} & $+0{,}051$ & $-0{,}084$ & $-0{,}279$ & $+0{,}033$ & $-0{,}022$ & 1,000 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Ma trận tỷ lệ khuyết dữ liệu (\%) chi tiết của 9 trường tiêu biểu theo từng nhóm \texttt{ProductCD} ($N = 590.540$).}
+\label{tab:app_missing_matrix}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\textbf{ProductCD} & \texttt{card2} & \texttt{addr1} & \texttt{dist1} & \texttt{P\_email} & \texttt{D1} & \texttt{D15} & \texttt{DeviceType} & \texttt{id\_30} & \texttt{id\_31} \\
+\midrule
+\texttt{C} & 0,77\% & 95,04\% & 100,00\% & 3,14\% & 0,28\% & 5,75\% & 10,95\% & 100,00\% & 11,12\% \\
+\texttt{H} & 0,44\% & 0,25\% & 100,00\% & 0,02\% & 0,07\% & 94,56\% & 2,80\% & 4,20\% & 2,92\% \\
+\texttt{R} & 0,47\% & 0,13\% & 100,00\% & 0,10\% & 0,05\% & 88,76\% & 3,37\% & 7,42\% & 3,34\% \\
+\texttt{S} & 0,65\% & 1,80\% & 100,00\% & 100,00\% & 0,00\% & 69,64\% & 3,10\% & 5,19\% & 6,41\% \\
+\texttt{W} & 1,82\% & 0,06\% & 45,81\% & 18,34\% & 0,23\% & 2,82\% & 100,00\% & 100,00\% & 100,00\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\clearpage
+\section{MẪU CẤU TRÚC DOCUMENT JSON TRÊN BA COLLECTION MONGODB}
+
+\begin{lstlisting}
+// 1. Document trong raw_transactions (chi giu khoa co gia tri khac null)
+{
+  "TransactionID": 2987004,
+  "isFraud": 0,
+  "TransactionDT": 86506,
+  "TransactionAmt": 50.0,
+  "ProductCD": "H",
+  "card": { "card1": 4497, "card2": 514.0, "card3": 150.0, "card4": "mastercard", "card6": "credit" },
+  "billing": { "addr1": 420.0, "addr2": 87.0 },
+  "email": { "P_emaildomain": "gmail.com" },
+  "identity": { "DeviceType": "mobile", "id_30": "Android 7.0", "id_31": "samsung browser 6.2" }
+}
+
+// 2. Document trong repaired_transactions (du lieu thuc te tu MongoDB Atlas)
+{
+  "TransactionID": 3128430,
+  "isFraud": 1,
+  "ProductCD": "H",
+  "TransactionDT": 2914073,
+  "TransactionAmt": 450.0,
+  "card4": "mastercard",
+  "card6": "credit",
+  "DeviceType": "desktop",
+  "os_family": "Windows",
+  "browser_family": "Chrome",
+  "missing_count": 3,
+  "repair_flags": ["norm_os", "norm_browser", "group_impute"],
+  "fraud_score": 0.9972,
+  "risk_level": "high",
+  "review_status": "pending"
+}
+
+// 3. Document trong review_audit_logs (khi chuyen vien cap nhat qua PATCH)
+{
+  "TransactionID": 3128430,
+  "previous_status": "pending",
+  "new_status": "confirmed_fraud",
+  "reviewer": "analyst_01",
+  "note": "Trung dau hieu thiet bi rui ro cao va gio giao dich bat thuong",
+  "updated_at": "2026-12-16T12:55:00+00:00"
+}
+\end{lstlisting}
+
+\chapter{TRÍCH ĐOẠN MÃ NGUỒN CỐT LÕI}
+
+Phụ lục này trích xuất mã nguồn cốt lõi của bảy thành phần chính trong hệ thống (các chú thích và chuỗi hiển thị tiếng Việt trong khối mã được chuyển về ký tự ASCII để đảm bảo hiển thị ổn định trong môi trường \texttt{listings}).
+
+\section[NẠP LÔ DOCUMENT BSON LÊN MONGODB (\texttt{ingest\_mongodb.py})]{XÂY DỰNG DOCUMENT BSON VÀ NẠP LÔ MONGODB (\texttt{ingest\_mongodb.py})}
+Đoạn mã trong \texttt{scripts/ingest\_mongodb.py} hợp nhất hai tệp CSV lõi, loại bỏ các khóa con mang giá trị khuyết để tiết kiệm dung lượng WiredTiger, nạp theo lô 5.000 tài liệu và thiết lập 4 chỉ mục B-Tree:
+\begin{lstlisting}[language=Python]
+CARD_COLS = ["card1", "card2", "card3", "card4", "card5", "card6"]
+BILLING_COLS = ["addr1", "addr2", "dist1", "dist2"]
+EMAIL_COLS = ["P_emaildomain", "R_emaildomain"]
+COUNT_COLS = ["C1", "C2", "C4", "C6", "C8", "C13", "C14"]
+DELTA_COLS = ["D1", "D2", "D3", "D4", "D10", "D15"]
+MATCH_COLS = ["M1", "M2", "M3", "M4", "M6"]
+ID_COLS = [
+    "DeviceType", "DeviceInfo",
+    "id_12", "id_15", "id_23", "id_30", "id_31", "id_33", "id_34",
+    "id_35", "id_36", "id_37", "id_38",
+]
+
+def _clean_val(v):
+    if pd.isna(v):
+        return None
+    if isinstance(v, (np.integer,)):
+        return int(v)
+    if isinstance(v, (np.floating,)):
+        return float(v)
+    return v
+
+def _subdoc(row, cols):
+    d = {k: _clean_val(row[k]) for k in cols if pd.notna(row[k])}
+    return d if d else None
+
+def row_to_document(row):
+    doc = {
+        "TransactionID": int(row["TransactionID"]),
+        "isFraud": int(row["isFraud"]),
+        "TransactionDT": int(row["TransactionDT"]),
+        "TransactionAmt": float(row["TransactionAmt"]),
+        "ProductCD": _clean_val(row["ProductCD"]),
+    }
+    for name, cols in [
+        ("card", CARD_COLS), ("billing", BILLING_COLS),
+        ("email", EMAIL_COLS), ("counts", COUNT_COLS),
+        ("deltas", DELTA_COLS), ("matches", MATCH_COLS),
+        ("identity", ID_COLS),
+    ]:
+        sub = _subdoc(row, cols)
+        if sub is not None:
+            doc[name] = sub
+    return doc
+
+def main():
+    load_dotenv(ROOT / ".env")
+    uri = os.getenv("MONGODB_URI")
+    db_name = os.getenv("MONGODB_DB", "bigdata_fraud")
+    tx_df = pd.read_csv(DATA_DIR / "train_transaction.csv")
+    id_df = pd.read_csv(DATA_DIR / "train_identity.csv")
+    merged = tx_df.merge(id_df, on="TransactionID", how="left")
+
+    client = MongoClient(uri)
+    db = client[db_name]
+    col = db["raw_transactions"]
+    col.drop()
+
+    batch_size = 5000
+    records = merged.to_dict(orient="records")
+    for start in range(0, len(records), batch_size):
+        batch = [row_to_document(r) for r in records[start : start + batch_size]]
+        col.insert_many(batch, ordered=False)
+
+    col.create_index([("TransactionID", ASCENDING)], unique=True)
+    col.create_index([("isFraud", ASCENDING)])
+    col.create_index([("ProductCD", ASCENDING)])
+    col.create_index([("TransactionDT", ASCENDING)])
+\end{lstlisting}
+
+\section{QUY TRÌNH DATA REPAIR 5 BƯỚC TRÊN PYSPARK (NOTEBOOK 02)}
+Hàm \texttt{apply\_data\_repair} xử lý triệt để \texttt{Double.NaN} sang \texttt{SQL NULL}, khử trùng lặp, chuẩn hóa chuỗi email/OS/trình duyệt, sửa ngoại lệ giá trị âm/vượt phân vị $P_{99{,}9}$ và điền trung vị theo nhóm \texttt{(ProductCD, card4)}:
+\begin{lstlisting}[language=Python]
+def apply_data_repair(df):
+    num_cols = ['card1', 'card2', 'card3', 'card5', 'addr1', 'dist1',
+                'C1', 'C2', 'C13', 'C14', 'D1', 'D10', 'D15']
+    # Chuan hoa Double.NaN ve SQL NULL de isNull/coalesce hoat dong dung
+    for ncol in num_cols + ['TransactionAmt']:
+        c_dbl = F.col(ncol).cast('double')
+        df = df.withColumn(
+            ncol, F.when(F.isnan(c_dbl), F.lit(None).cast('double')).otherwise(c_dbl)
+        )
+
+    check_cols = ['card2', 'card3', 'card4', 'card5', 'card6', 'addr1', 'dist1',
+                  'P_emaildomain', 'D1', 'D10', 'D15', 'DeviceType', 'id_30', 'id_31']
+    missing_expr = sum(F.when(F.col(c).isNull(), 1).otherwise(0) for c in check_cols)
+    df = df.withColumn('missing_count', missing_expr.cast('double'))
+
+    # Buoc 1: Khu trung lap TransactionID
+    df = df.dropDuplicates(['TransactionID'])
+
+    # Buoc 2: Chuan hoa chuoi (email, OS, browser)
+    df = df.withColumn(
+        'P_emaildomain_clean',
+        F.when(F.col('P_emaildomain').isNull(), F.lit('unknown'))
+         .when(F.lower(F.col('P_emaildomain')) == 'googlemail.com', F.lit('gmail.com'))
+         .otherwise(F.lower(F.trim(F.col('P_emaildomain'))))
+    )
+    df = df.withColumn(
+        'os_family',
+        F.when(F.col('id_30').isNull(), F.lit('unknown'))
+         .when(F.lower(F.col('id_30')).contains('windows')
+               | F.lower(F.col('id_30')).contains('win'), F.lit('Windows'))
+         .when(F.lower(F.col('id_30')).contains('ios'), F.lit('iOS'))
+         .when(F.lower(F.col('id_30')).contains('android'), F.lit('Android'))
+         .when(F.lower(F.col('id_30')).contains('mac'), F.lit('macOS'))
+         .otherwise(F.lit('Other'))
+    )
+    df = df.withColumn(
+        'browser_family',
+        F.when(F.col('id_31').isNull(), F.lit('unknown'))
+         .when(F.lower(F.col('id_31')).contains('chrome')
+               | F.lower(F.col('id_31')).contains('chromium'), F.lit('Chrome'))
+         .when(F.lower(F.col('id_31')).contains('safari'), F.lit('Safari'))
+         .when(F.lower(F.col('id_31')).contains('firefox'), F.lit('Firefox'))
+         .when(F.lower(F.col('id_31')).contains('edge'), F.lit('Edge'))
+         .otherwise(F.lit('Other'))
+    )
+
+    # Buoc 3: Sua ngoai le mien gia tri (D* < 0 -> 0; TransactionAmt <= 0 / > P99.9)
+    for dcol in ['D1', 'D10', 'D15']:
+        df = df.withColumn(dcol, F.when(F.col(dcol) < 0, F.lit(0.0)).otherwise(F.col(dcol)))
+    for ccol in ['ProductCD', 'card4', 'card6', 'DeviceType']:
+        df = df.withColumn(ccol, F.coalesce(F.col(ccol), F.lit('missing')))
+
+    df = df.withColumn('amt_invalid',
+                       F.col('TransactionAmt').isNull() | (F.col('TransactionAmt') <= 0))
+    df = df.withColumn('_amt_valid',
+                       F.when(F.col('amt_invalid'), F.lit(None).cast('double'))
+                        .otherwise(F.col('TransactionAmt')))
+    amt_stats = df.groupBy('ProductCD', 'card4').agg(
+        F.percentile_approx('_amt_valid', 0.5).alias('_amt_med')
+    )
+    p999_df = df.groupBy('ProductCD').agg(
+        F.percentile_approx('_amt_valid', 0.999).alias('amt_cap')
+    )
+    g_amt_list = df.approxQuantile('_amt_valid', [0.5], 0.01)
+    g_amt_med = float(g_amt_list[0]) if g_amt_list and g_amt_list[0] is not None else 50.0
+    df = (df.join(amt_stats, on=['ProductCD', 'card4'], how='left')
+            .join(p999_df, on='ProductCD', how='left'))
+    df = df.withColumn('_amt_filled', F.coalesce(
+        F.col('_amt_valid'), F.col('_amt_med').cast('double'), F.lit(g_amt_med)))
+    df = df.withColumn('amt_clipped', F.col('_amt_filled') > F.col('amt_cap'))
+    df = df.withColumn('TransactionAmt_repaired',
+                       F.when(F.col('amt_clipped'), F.col('amt_cap'))
+                        .otherwise(F.col('_amt_filled')))
+
+    # Buoc 4: Dien khuyet co dieu kien theo nhom (ProductCD, card4)
+    grp_meds = df.groupBy('ProductCD', 'card4').agg(
+        *[F.percentile_approx(c, 0.5).alias(f'_med_{c}') for c in num_cols]
+    )
+    df = df.join(grp_meds, on=['ProductCD', 'card4'], how='left')
+    for ncol in num_cols:
+        q_list = df.approxQuantile(ncol, [0.5], 0.01)
+        g_med = float(q_list[0]) if q_list and q_list[0] is not None else 0.0
+        df = df.withColumn(ncol, F.coalesce(
+            F.col(ncol), F.col(f'_med_{ncol}').cast('double'), F.lit(g_med)
+        )).drop(f'_med_{ncol}')
+
+    # Buoc 5: Gan mang co repair_flags ghi vet (dung F.filter tranh loi NULL cua array_remove)
+    df = df.withColumn(
+        'repair_flags',
+        F.filter(F.array(
+            F.when(F.col('amt_invalid'), F.lit('fix_invalid_amt')),
+            F.when(F.col('amt_clipped'), F.lit('clip_amt')),
+            F.when(F.col('os_family') != 'unknown', F.lit('norm_os')),
+            F.when(F.col('browser_family') != 'unknown', F.lit('norm_browser')),
+            F.when(F.col('missing_count') > 0, F.lit('group_impute'))
+        ), lambda x: x.isNotNull())
+    )
+    return df.drop('_amt_valid', '_amt_med', '_amt_filled',
+                   'amt_cap', 'amt_clipped', 'amt_invalid')
+\end{lstlisting}
+
+\section[REST API ENDPOINTS TRÊN FASTAPI (\texttt{prototype/api/main.py})]{REST API ENDPOINTS CỐT LÕI TRÊN FASTAPI (\texttt{prototype/api/main.py})}
+Trích đoạn lõi dưới đây minh họa các endpoint chính (phiên bản FastAPI v2 đầy đủ gồm 10 endpoint kèm \texttt{CORSMiddleware}, xử lý \texttt{PyMongoError} $\rightarrow$ 503, xác thực \texttt{X-API-Key}, \path{/compare}, \path{/sandbox/repair-and-score} và \path{/analytics/thresholds} được công bố tại kho mã nguồn GitHub):
+\begin{lstlisting}[language=Python]
+ReviewStatus = Literal["confirmed_fraud", "false_positive", "needs_review"]
+
+class ReviewRequest(BaseModel):
+    new_status: ReviewStatus
+    reviewer: str = Field(default="analyst_01", min_length=1, max_length=64)
+    note: str = Field(default="", max_length=500)
+
+_mongo_client: Optional[MongoClient] = None
+
+def get_db():
+    global _mongo_client
+    uri = os.getenv("MONGODB_URI")
+    if not uri:
+        raise HTTPException(status_code=503, detail="MONGODB_URI missing")
+    if _mongo_client is None:
+        _mongo_client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+    return _mongo_client[os.getenv("MONGODB_DB", "bigdata_fraud")]
+
+def _strip_object_id(doc):
+    out = dict(doc)
+    out.pop("_id", None)
+    return out
+
+@app.get("/health")
+def health(db=Depends(get_db)):
+    db.client.admin.command("ping")
+    return {"status": "ok", "database": db.name}
+
+@app.get("/api/v1/stats/overview")
+def get_overview_stats(db=Depends(get_db)):
+    col = db["repaired_transactions"]
+    return {
+        "total_transactions": col.count_documents({}),
+        "repaired_transactions": col.count_documents({"missing_count": {"$gt": 0}}),
+        "high_risk_count": col.count_documents({"risk_level": "high"}),
+        "reviewed_count": col.count_documents({"review_status": {"$ne": "pending"}}),
+    }
+
+@app.get("/api/v1/stats/by-product")
+def get_stats_by_product(db=Depends(get_db)):
+    pipeline = [
+        {"$group": {
+            "_id": "$ProductCD",
+            "count": {"$sum": 1},
+            "high_risk_count": {"$sum": {"$cond": [{"$eq": ["$risk_level", "high"]}, 1, 0]}},
+            "avg_fraud_score": {"$avg": "$fraud_score"},
+            "avg_missing_count": {"$avg": "$missing_count"},
+        }},
+        {"$sort": {"count": -1}},
+    ]
+    rows = list(db["repaired_transactions"].aggregate(pipeline))
+    items = [{
+        "ProductCD": r["_id"] or "missing",
+        "count": r["count"],
+        "high_risk_count": r["high_risk_count"],
+        "avg_fraud_score": round(float(r.get("avg_fraud_score") or 0.0), 4),
+        "avg_missing_count": round(float(r.get("avg_missing_count") or 0.0), 2),
+    } for r in rows]
+    return {"items": items}
+
+@app.get("/api/v1/transactions")
+def list_transactions(
+    min_risk: float = Query(default=0.0, ge=0.0, le=1.0),
+    product_cd: Optional[str] = Query(default=None),
+    review_status: Optional[str] = Query(default=None),
+    repaired_only: bool = Query(default=False),
+    limit: int = Query(default=25, ge=1, le=200),
+    skip: int = Query(default=0, ge=0),
+    db=Depends(get_db),
+):
+    query = {"fraud_score": {"$gte": min_risk}}
+    if product_cd and product_cd != "ALL":
+        query["ProductCD"] = product_cd
+    if review_status and review_status != "ALL":
+        query["review_status"] = review_status
+    if repaired_only:
+        query["missing_count"] = {"$gt": 0}
+    col = db["repaired_transactions"]
+    total = col.count_documents(query)
+    cursor = col.find(query).sort("fraud_score", -1).skip(skip).limit(limit)
+    return {"total": total, "items": [_strip_object_id(d) for d in cursor]}
+
+@app.get("/api/v1/transactions/{transaction_id}")
+def get_transaction_detail(transaction_id: int, db=Depends(get_db)):
+    doc = db["repaired_transactions"].find_one({"TransactionID": transaction_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail=f"Not found: {transaction_id}")
+    return _strip_object_id(doc)
+
+@app.patch("/api/v1/transactions/{transaction_id}/review")
+def review_transaction(transaction_id: int, payload: ReviewRequest, db=Depends(get_db)):
+    rep_col = db["repaired_transactions"]
+    existing = rep_col.find_one({"TransactionID": transaction_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Not found: {transaction_id}")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    prev_status = existing.get("review_status", "pending")
+    rep_col.update_one(
+        {"TransactionID": transaction_id},
+        {"$set": {
+            "review_status": payload.new_status,
+            "reviewed_at": now_iso,
+            "reviewer_note": payload.note,
+        }},
+    )
+    db["review_audit_logs"].insert_one({
+        "TransactionID": transaction_id,
+        "previous_status": prev_status,
+        "new_status": payload.new_status,
+        "reviewer": payload.reviewer,
+        "note": payload.note,
+        "updated_at": now_iso,
+    })
+    return {
+        "TransactionID": transaction_id,
+        "previous_status": prev_status,
+        "new_status": payload.new_status,
+        "updated_at": now_iso,
+    }
+
+@app.get("/api/v1/audit-logs")
+def list_audit_logs(
+    limit: int = Query(default=50, ge=1, le=200),
+    skip: int = Query(default=0, ge=0),
+    db=Depends(get_db),
+):
+    col = db["review_audit_logs"]
+    total = col.count_documents({})
+    cursor = col.find({}).sort("updated_at", -1).skip(skip).limit(limit)
+    return {"total": total, "items": [_strip_object_id(d) for d in cursor]}
+\end{lstlisting}
+
+\section{SCRIPT KIỂM ĐỊNH THỐNG KÊ R CƠ BẢN VÀ MỞ RỘNG (\texttt{r\_scripts/})}
+Tổng hợp logic kiểm định Mann--Whitney U, $\chi^2$, Kolmogorov--Smirnov, Kruskal--Wallis H, Cramér's V và ma trận tương quan hạng Spearman từ hai tệp \texttt{statistical\_analysis.R} và \texttt{extended\_statistical\_analysis.R}:
+\begin{lstlisting}[language=R]
+# --- Phan 1: Thong ke mo ta & kiem dinh co ban (statistical_analysis.R) ---
+desc_summary <- df %>%
+  group_by(ProductCD) %>%
+  summarise(
+    n_tx = n(),
+    fraud_rate = mean(isFraud, na.rm = TRUE),
+    mean_amt = mean(TransactionAmt, na.rm = TRUE),
+    median_amt = median(TransactionAmt, na.rm = TRUE),
+    mean_missing = mean(missing_count, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+mw_amt   <- wilcox.test(TransactionAmt_repaired ~ isFraud, data = df)
+mw_mis   <- wilcox.test(missing_count ~ isFraud, data = df)
+chi_prod <- chisq.test(table(df$ProductCD, df$isFraud))
+chi_dev  <- chisq.test(table(df$DeviceType, df$isFraud))
+ks_amt   <- suppressWarnings(ks.test(df$TransactionAmt, df$TransactionAmt_repaired))
+
+# --- Phan 2: Kiem dinh mo rong (extended_statistical_analysis.R) ---
+cramers_v <- function(tbl) {
+  chi <- suppressWarnings(chisq.test(tbl))
+  n <- sum(tbl)
+  k <- min(nrow(tbl) - 1, ncol(tbl) - 1)
+  if (k <= 0 || n <= 0) return(list(chi = 0, p = 1, v = 0))
+  list(chi = unname(chi$statistic), p = chi$p.value,
+       v = sqrt(unname(chi$statistic) / (n * k)))
+}
+
+kw_prod <- kruskal.test(TransactionAmt_repaired ~ factor(ProductCD), data = df)
+cv_prod <- cramers_v(table(df$ProductCD, df$isFraud))
+cv_dev  <- cramers_v(table(df$DeviceType, df$isFraud))
+cv_card <- cramers_v(table(df$card4, df$isFraud))
+
+num_cols <- intersect(
+  c("isFraud", "TransactionAmt_repaired", "missing_count",
+    "card2_repaired", "addr1_repaired", "dist1_repaired"),
+  names(df)
+)
+cor_mat <- cor(df[, num_cols], use = "pairwise.complete.obs", method = "spearman")
+write.csv(as.data.frame(cor_mat), file.path(exports_dir, "r_spearman_corr.csv"))
+
+# Ve bieu do nhiet Spearman 300 DPI bang ggplot2
+cor_long <- as.data.frame(as.table(cor_mat))
+names(cor_long) <- c("Var1", "Var2", "Rho")
+p_cor <- ggplot(cor_long, aes(x = Var1, y = Var2, fill = Rho)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = sprintf("%.2f", Rho)), size = 3.3) +
+  scale_fill_gradient2(low = "#2166ac", mid = "#f7f7f7", high = "#b2182b",
+                       midpoint = 0, limits = c(-1, 1)) +
+  theme_minimal(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 25, hjust = 1))
+ggsave(file.path(figures_dir, "fig_spearman_heatmap.png"), p_cor,
+       width = 7.2, height = 5.2, dpi = 300)
+\end{lstlisting}
+
+\section[GIAO DIỆN STREAMLIT PRO (\texttt{prototype/app/streamlit\_app.py})]{GIAO DIỆN 5 TAB STREAMLIT PRO (\texttt{prototype/app/streamlit\_app.py})}
+\begin{lstlisting}[language=Python]
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+st.set_page_config(page_title="Big Data Fraud Detection", layout="wide")
+
+tab_overview, tab_lookup, tab_review, tab_audit = st.tabs([
+    "1. Tong quan & Bieu do R/EDA",
+    "2. Tra cuu giao dich nghi ngo",
+    "3. Xu ly ngoai le & Cap nhat",
+    "4. Phan tich ProductCD & Audit Log",
+])
+
+with tab_overview:
+    stats = requests.get(f"{API_BASE_URL}/api/v1/stats/overview", timeout=5).json()
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Tong giao dich (Atlas)", f"{stats['total_transactions']:,}")
+    c2.metric("Ban ghi da sua loi", f"{stats['repaired_transactions']:,}")
+    c3.metric("Rui ro cao (High)", f"{stats['high_risk_count']:,}")
+    c4.metric("Da kiem duyet", f"{stats['reviewed_count']:,}")
+
+with tab_lookup:
+    col1, col2, col3, col4 = st.columns(4)
+    min_risk = col1.slider("Nguong fraud_score", 0.0, 1.0, 0.5, 0.05)
+    product_cd = col2.selectbox("ProductCD", ["ALL", "W", "H", "C", "S", "R"])
+    review_status = col3.selectbox(
+        "Trang thai", ["ALL", "pending", "confirmed_fraud", "false_positive", "needs_review"]
+    )
+    repaired_only = col4.checkbox("Chi xem ban ghi da Repair", value=False)
+    if st.button("Truy van tu MongoDB Atlas"):
+        r = requests.get(
+            f"{API_BASE_URL}/api/v1/transactions",
+            params={"min_risk": min_risk, "product_cd": product_cd,
+                    "review_status": review_status, "repaired_only": repaired_only, "limit": 50},
+            timeout=8,
+        )
+        payload = r.json()
+        if payload["items"]:
+            st.dataframe(pd.DataFrame(payload["items"]), use_container_width=True)
+
+with tab_review:
+    tx_id = st.number_input("TransactionID", min_value=1, step=1, value=3128430)
+    new_status = st.selectbox("Trang thai moi",
+                              ["confirmed_fraud", "false_positive", "needs_review"])
+    reviewer = st.text_input("Nguoi kiem duyet", value="analyst_01")
+    note = st.text_area("Ghi chu xu ly ngoai le", value="")
+    if st.button("Luu ket qua kiem duyet"):
+        r = requests.patch(
+            f"{API_BASE_URL}/api/v1/transactions/{int(tx_id)}/review",
+            json={"new_status": new_status, "reviewer": reviewer, "note": note},
+            timeout=5,
+        )
+        if r.status_code == 200:
+            st.json(r.json())
+        else:
+            st.error(f"Tu choi ({r.status_code}): {r.text}")
+
+with tab_audit:
+    r_prod = requests.get(f"{API_BASE_URL}/api/v1/stats/by-product", timeout=6).json()
+    if r_prod.get("items"):
+        st.dataframe(pd.DataFrame(r_prod["items"]), use_container_width=True)
+    r_logs = requests.get(f"{API_BASE_URL}/api/v1/audit-logs",
+                          params={"limit": 50}, timeout=6).json()
+    if r_logs.get("items"):
+        st.dataframe(pd.DataFrame(r_logs["items"]), use_container_width=True)
+\end{lstlisting}
+
+\section{BỘ KIỂM THỬ TỰ ĐỘNG REST API (\texttt{prototype/tests/test\_api.py})}
+Bộ unit test dùng lớp giả lập bộ nhớ \texttt{FakeCollection}/\texttt{FakeDB} thay thế phụ thuộc \texttt{get\_db}, cho phép kiểm chứng toàn bộ 7 endpoint và hành vi mã lỗi HTTP 200/404/422 không cần phụ thuộc mạng:
+\begin{lstlisting}[language=Python]
+class FakeCollection:
+    def __init__(self, docs=None):
+        self.docs = docs if docs is not None else []
+
+    @staticmethod
+    def _matches(doc, query):
+        for k, v in query.items():
+            val = doc.get(k)
+            if isinstance(v, dict):
+                if "$gte" in v and not (val is not None and val >= v["$gte"]):
+                    return False
+                if "$gt" in v and not (val is not None and val > v["$gt"]):
+                    return False
+                if "$ne" in v and val == v["$ne"]:
+                    return False
+            elif val != v:
+                return False
+        return True
+
+    def count_documents(self, query):
+        return sum(1 for d in self.docs if self._matches(d, query))
+
+    def find(self, query):
+        return FakeCursor([dict(d) for d in self.docs if self._matches(d, query)])
+
+    def find_one(self, query):
+        for d in self.docs:
+            if self._matches(d, query):
+                return dict(d)
+        return None
+
+    def update_one(self, query, update):
+        for d in self.docs:
+            if self._matches(d, query):
+                d.update(update.get("$set", {}))
+                return
+
+    def insert_one(self, doc):
+        self.docs.append(dict(doc))
+
+    def aggregate(self, pipeline):
+        groups = {}
+        for d in self.docs:
+            groups.setdefault(d.get("ProductCD", "missing"), []).append(d)
+        out = [{
+            "_id": k, "count": len(items),
+            "high_risk_count": sum(1 for x in items if x.get("risk_level") == "high"),
+            "avg_fraud_score": sum(float(x.get("fraud_score", 0.0)) for x in items) / len(items),
+            "avg_missing_count": sum(float(x.get("missing_count", 0.0)) for x in items) / len(items),
+        } for k, items in groups.items()]
+        out.sort(key=lambda r: r["count"], reverse=True)
+        return out
+
+def test_health_and_overview():
+    client, _ = _make_client()
+    assert client.get("/health").status_code == 200
+    assert client.get("/api/v1/stats/overview").json() == {
+        "total_transactions": 2, "repaired_transactions": 1,
+        "high_risk_count": 1, "reviewed_count": 0,
+    }
+    assert len(client.get("/api/v1/stats/by-product").json()["items"]) == 2
+
+def test_filter_and_get_detail():
+    client, _ = _make_client()
+    data = client.get("/api/v1/transactions",
+                      params={"min_risk": 0.5, "repaired_only": True}).json()
+    assert data["total"] == 1 and "_id" not in data["items"][0]
+    assert client.get("/api/v1/transactions/2987000").status_code == 200
+    assert client.get("/api/v1/transactions/9999999").status_code == 404
+
+def test_review_update_and_audit_logs():
+    client, fake_db = _make_client()
+    assert client.patch("/api/v1/transactions/2987000/review",
+                        json={"new_status": "invalid_status"}).status_code == 422
+    assert client.patch("/api/v1/transactions/9999999/review",
+                        json={"new_status": "confirmed_fraud"}).status_code == 404
+    r_ok = client.patch(
+        "/api/v1/transactions/2987000/review",
+        json={"new_status": "confirmed_fraud", "reviewer": "analyst_01", "note": "Verified fraud"},
+    )
+    assert r_ok.status_code == 200
+    assert len(fake_db["review_audit_logs"].docs) == 1
+    assert client.get("/api/v1/audit-logs").json()["total"] == 1
+\end{lstlisting}
+
+\section{ĐO KẾ HOẠCH THỰC THI MONGODB, XGBOOST VÀ LIGHTGBM (NOTEBOOK 03)}
+\begin{lstlisting}[language=Python]
+# 1. Do ke hoach thuc thi MongoDB Atlas (explain executionStats)
+exp = db.command("explain", {"find": "raw_transactions", "filter": filt},
+                 verbosity="executionStats")
+stats = exp["executionStats"]
+exec_ms, docs_examined = stats["executionTimeMillis"], stats["totalDocsExamined"]
+
+# 2. Huan luyen XGBoost va LightGBM tren tap dac trung M5
+for c in m5_cats:
+    cats = pd.CategoricalDtype(categories=sorted(pdf_tr[c].astype(str).unique()))
+    pdf_tr[c] = pdf_tr[c].astype(str).astype(cats)
+    pdf_te[c] = pdf_te[c].astype(str).astype(cats)
+
+xgb_clf = xgb.XGBClassifier(
+    n_estimators=200, learning_rate=0.05, max_depth=6, subsample=0.8,
+    colsample_bytree=0.8, enable_categorical=True, tree_method='hist', random_state=42
+)
+lgb_clf = lgb.LGBMClassifier(
+    n_estimators=200, learning_rate=0.05, num_leaves=31,
+    importance_type='gain', random_state=42
+)
+\end{lstlisting}
+
+\chapter{CẤU TRÚC MÃ NGUỒN VÀ HƯỚNG DẪN TÁI LẬP}
+
+\section{SƠ ĐỒ TỔ CHỨC THƯ MỤC DỰ ÁN}
+\begin{lstlisting}
+BigData/
+|-- PROJECT_SPEC.md                          # Dac ta 1-1 voi yeu cau mon hoc
+|-- README.md                                # Huong dan khoi chay nhanh
+|-- DEPLOYMENT.md                            # Huong dan deploy Render/Streamlit/HF
+|-- Dockerfile, render.yaml, requirements.txt# Cau hinh trien khai cloud mien phi
+|-- scripts/
+|   |-- prepare_dataset.py                   # Tai OpenML 46858 & tach 2 CSV loi
+|   |-- ingest_mongodb.py                    # ETL nap 590.540 docs len Atlas
+|   |-- eda_full_dataset.py                  # EDA 590.540 dong & 3 hinh 300 DPI
+|   |-- backfill_atlas_repair_flags.py       # Cap nhat repair_flags & chi muc
+|   |-- export_api_references.py             # Xuat repair_reference & threshold JSON
+|-- notebooks/
+|   |-- 01_ingest_and_explore_mongodb.ipynb  # Nap & kham pha MongoDB tren Colab
+|   |-- 02_pyspark_repair_and_ml_benchmark.ipynb # Repair 5 buoc, 4 ML, Benchmark
+|   |-- 03_extended_experiments_and_ablation.ipynb # Ablation M0-M5, XGBoost, Index
+|-- r_scripts/
+|   |-- statistical_analysis.R               # Mann-Whitney, Chi2, KS & 3 bieu do
+|   |-- extended_statistical_analysis.R      # Kruskal, Cramer's V, Spearman & 6 hinh
+|-- prototype/
+|   |-- requirements.txt
+|   |-- api/main.py, repair_engine.py        # 10 REST endpoints + 5-step repair
+|   |-- app/streamlit_app.py                 # Giao dien Streamlit Pro 5 tab
+|   |-- tests/test_api.py                    # 12 Unit tests (pytest)
+|-- report/                                  # Ma nguon LaTeX va main.pdf
+\end{lstlisting}
+
+\section{QUY TRÌNH TÁI LẬP THỰC NGHIỆM TỪ ĐẦU}
+Toàn bộ mã nguồn, notebook Colab, kịch bản R, cấu hình triển khai cloud và nguồn LaTeX của bài tiểu luận được công bố công khai tại kho lưu trữ GitHub: \url{https://github.com/Do-Phan/bigdata-fraud-detection}. Các bước tái lập thực nghiệm tuần tự như sau:
+\begin{enumerate}
+  \item Cấu hình tệp \texttt{.env} với chuỗi kết nối MongoDB Atlas (đảm bảo đã mở quyền truy cập mạng \texttt{0.0.0.0/0} cho Google Colab).
+  \item Chạy \path{scripts/prepare_dataset.py} và \path{scripts/ingest_mongodb.py} để nạp 590.540 giao dịch vào \texttt{raw\_transactions}, kèm \path{scripts/eda_full_dataset.py} để xuất từ điển 48 trường lõi (47 thuộc tính) và 3 biểu đồ EDA.
+  \item Mở lần lượt Notebook~02 và Notebook~03 trên Google Colab để chạy PySpark Data Repair, huấn luyện đối chứng các mô hình, đo benchmark hiệu năng và chạy tự động hai script kiểm định R.
+  \item Trên máy cục bộ, kích hoạt môi trường ảo \texttt{.venv}, chạy \texttt{pytest} \path{prototype/tests/test_api.py}, khởi chạy song song \texttt{uvicorn} (cổng 8000) và \texttt{streamlit} (cổng 8501) để demo trực tiếp.
+  \item Biên dịch báo cáo PDF bằng \texttt{xelatex --disable-installer} và \texttt{bibtex} trong thư mục \texttt{report/}.
+\end{enumerate}

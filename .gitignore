@@ -1,0 +1,57 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python Virtual Environments & Caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+**/.pytest_cache/
+**/.ipynb_checkpoints/
+
+# R & OS Artifacts
+*.Rhistory
+.RData
+.Rproj.user/
+.DS_Store
+Thumbs.db
+
+# Datasets & Large Exports (không đưa dữ liệu thô lên git)
+data/
+exports/*.csv
+*.parquet
+*.zip
+
+# LaTeX build artifacts (giữ main.pdf và report/figures/*.png; bỏ các file tạm)
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.lof
+report/*.lot
+report/*.out
+report/*.toc
+report/*.synctex.gz
+report/**/*.aux
+report/**/*.bbl
+report/**/*.blg
+report/**/*.fdb_latexmk
+report/**/*.fls
+report/**/*.log
+report/**/*.lof
+report/**/*.lot
+report/**/*.out
+report/**/*.toc
+report/**/*.synctex.gz
+report/**/*.xdv
+report/**/*.nav
+report/**/*.snm
+report/**/*.bcf
+report/**/*.run.xml

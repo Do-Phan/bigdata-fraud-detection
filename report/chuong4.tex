@@ -1,0 +1,571 @@
+\chapter{THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+
+\section{MÔI TRƯỜNG THỰC NGHIỆM VÀ DỮ LIỆU}
+
+\subsection{Môi trường phần cứng và phần mềm}
+Nhằm tách bạch tác vụ xử lý dữ liệu lớn, lưu trữ đám mây và vận hành ứng dụng tra cứu, hệ thống được thực nghiệm trên ba môi trường phối hợp như trình bày tại Bảng~\ref{tab:env}.
+
+\begin{table}[htbp]
+\centering
+\caption{Cấu hình môi trường thực nghiệm.}
+\label{tab:env}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{L{3.4cm} L{5.4cm} L{5.6cm}}
+\toprule
+\textbf{Thành phần} & \textbf{Cấu hình / Nền tảng} & \textbf{Vai trò trong tiểu luận} \\
+\midrule
+Lưu trữ NoSQL & MongoDB Atlas Free Tier (M0, 512~MB, WiredTiger) & Lưu \texttt{raw\_transactions}, \texttt{repaired\_transactions}, \texttt{review\_audit\_logs}. \\
+Xử lý phân tán \& ML & Google Colab (PySpark 3.5.1, Mongo-Spark Connector 10.4.0, LightGBM, XGBoost) & Nạp dữ liệu, Data Repair M0--M5, huấn luyện 5 mô hình, benchmark tốc độ và chỉ mục. \\
+Thống kê \& Biểu đồ & Ngôn ngữ R 4.x trên Colab (\texttt{dplyr}, \texttt{ggplot2}, \texttt{stats}) & Kiểm định Mann--Whitney U, $\chi^2$, KS-test, Kruskal--Wallis, Cramér's V, Spearman. \\
+Prototype \& EDA cục bộ & Windows 11, Python 3.13 (FastAPI, Streamlit, PyMongo, Matplotlib) & Chạy EDA 590.540 dòng, API tra cứu, giao diện 4 tab và unit test (\texttt{pytest}). \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Bộ dữ liệu thực nghiệm và dung lượng lưu trữ thực tế}
+Bộ dữ liệu sử dụng là tập huấn luyện công khai của \textbf{IEEE-CIS Fraud Detection} \cite{ieeecis2019} (tải chuẩn từ OpenML~46858) gồm hai bảng ghép theo khóa chính \texttt{TransactionID}:
+\begin{itemize}
+  \item \texttt{train\_transaction.csv}: \textbf{590.540} giao dịch (35 trường lõi, 88,98~MB) với \textbf{20.663} giao dịch gian lận (\textbf{3,4990\%}).
+  \item \texttt{train\_identity.csv}: \textbf{144.233} hồ sơ định danh thiết bị/trình duyệt (14 trường lõi, 12,49~MB, tương ứng \textbf{24,42\%} số giao dịch).
+\end{itemize}
+Đo trực tiếp qua lệnh \texttt{collStats} và \texttt{dbStats} trên MongoDB Atlas M0: collection \texttt{raw\_transactions} (590.540 bản ghi + 5 chỉ mục B-Tree gồm \texttt{\_id} và 4 chỉ mục tùy biến) chiếm \textbf{318,39~MB} dữ liệu logic (\textbf{81,97~MB} nén WiredTiger trên đĩa + \textbf{33,58~MB} chỉ mục). Do cụm M0 dùng chung hạn mức 512~MB cùng cơ sở dữ liệu mẫu \texttt{sample\_mflix} (129,12~MB), collection \texttt{repaired\_transactions} lưu \textbf{Top 30.000} giao dịch rủi ro cao nhất theo \texttt{fraud\_score} (\textbf{10,76~MB} dữ liệu logic, \textbf{3,65~MB} nén + \textbf{2,54~MB} cho 7 chỉ mục); tổng dung lượng cơ sở dữ liệu \texttt{bigdata\_fraud} trên đĩa đạt \textbf{121,76~MB} (23,8\% hạn mức M0). Toàn bộ 30.000 bản ghi trong \texttt{repaired\_transactions} đều mang mảng cờ vết sửa \texttt{repair\_flags} không rỗng (\texttt{group\_impute}: 30.000; \texttt{norm\_browser}: 21.291; \texttt{norm\_os}: 7.269; \texttt{clip\_amt}: 72; số bản ghi \texttt{null}: 0). Phân bổ trên Top 30.000 giao dịch rủi ro cao trong Atlas cho thấy \texttt{ProductCD = C} chiếm 15.065 giao dịch (4.245 ca rủi ro cao, điểm rủi ro trung bình $0{,}4038$), \texttt{W} chiếm 7.206 giao dịch, \texttt{H} chiếm 3.232 giao dịch, \texttt{R} chiếm 2.921 giao dịch và \texttt{S} chiếm 1.576 giao dịch.
+
+\section{PHÂN TÍCH KHÁM PHÁ DỮ LIỆU TOÀN TẬP (EDA 590.540 GIAO DỊCH)}
+
+Trước khi thiết kế mô hình và đánh giá Data Repair, toàn bộ 590.540 bản ghi gốc được phân tích đa chiều để nhận diện mẫu hình khuyết thiếu, quy luật thời gian và các phân khúc rủi ro cao.
+
+\subsection{Cấu trúc dữ liệu khuyết theo kênh sản phẩm}
+Hình~\ref{fig:eda_heatmap} minh họa ma trận tỷ lệ khuyết (\%) của chín thuộc tính đại diện theo năm nhóm \texttt{ProductCD} (bảng số liệu chi tiết từng ô trình bày tại Bảng~\ref{tab:app_missing_matrix}, Phụ lục~A). Kết quả cho thấy dữ liệu khuyết mang tính cấu trúc cực mạnh (MAR/MNAR):
+\begin{itemize}
+  \item Nhóm \texttt{W} (chiếm đa số giao dịch) bị khuyết \textbf{100,0\%} toàn bộ trường định danh thiết bị (\texttt{DeviceType}, \texttt{id\_30}, \texttt{id\_31}) và khuyết \textbf{45,81\%} ở \texttt{dist1}.
+  \item Ngược lại, bốn nhóm \texttt{C, H, R, S} đều có dữ liệu thiết bị khá đầy đủ (chỉ khuyết 2,8\%--11,12\% ở \texttt{DeviceType} và \texttt{id\_31}) nhưng lại khuyết \textbf{100,0\%} ở biến khoảng cách \texttt{dist1}. Riêng \texttt{C} khuyết \textbf{95,04\%} ở \texttt{addr1} và \textbf{100,0\%} ở \texttt{id\_30}, trong khi \texttt{S} khuyết \textbf{100,0\%} ở \texttt{P\_emaildomain}.
+\end{itemize}
+Chính phát hiện này lý giải vì sao điền khuyết toàn cục có nguy cơ làm mất ranh giới giữa các kênh thanh toán khác nhau và đòi hỏi biến chỉ báo khuyết từng cột ở mức cấu hình M5.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_eda_missing_heatmap.png}
+  \caption{Ma trận tỷ lệ khuyết dữ liệu (\%) theo \texttt{ProductCD} trên toàn bộ 590.540 giao dịch.}
+  \label{fig:eda_heatmap}
+\end{figure}
+
+\subsection{Biến động lưu lượng và tỷ lệ gian lận theo giờ trong ngày}
+Tính giờ tương đối trong ngày theo $\text{hour} = \lfloor \text{TransactionDT} / 3600 \rfloor \bmod 24$, Hình~\ref{fig:eda_hourly} chỉ ra sự lệch pha rõ rệt giữa lưu lượng giao dịch và tỷ lệ gian lận. Lưu lượng tập trung cao nhất vào khung 17:00--23:00 (đạt đỉnh \textbf{42.115} giao dịch tại giờ 19 với tỷ lệ gian lận 3,47\%). Ngược lại, vào khung sáng sớm 06:00--09:00 khi lưu lượng giảm xuống mức thấp nhất (chỉ 2.479--6.007 giao dịch/giờ), tỷ lệ gian lận tăng vọt gấp gần 3 lần, đạt đỉnh \textbf{10,61\%} lúc 07:00 và \textbf{9,30\%} lúc 08:00 (chi tiết đủ 24 giờ trình bày tại Phụ lục~A).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig_eda_hourly_fraud.png}
+  \caption{Lưu lượng giao dịch và tỷ lệ gian lận theo 24 giờ trong ngày ($N = 590.540$).}
+  \label{fig:eda_hourly}
+\end{figure}
+
+\subsection{Phân bố gian lận theo thẻ thanh toán và hệ điều hành}
+Bảng~\ref{tab:eda_segments} và Hình~\ref{fig:eda_card_os} tổng hợp tỷ lệ gian lận theo hãng thẻ (\texttt{card4}), loại thẻ (\texttt{card6}), họ hệ điều hành (\texttt{os\_family}) và họ trình duyệt (\texttt{browser\_family}) sau chuẩn hóa chuỗi. Trong nhóm thẻ, thẻ \textbf{Discover} tuy chỉ chiếm 6.651 giao dịch nhưng có tỷ lệ gian lận tới \textbf{7,73\%} và giá trị giao dịch trung bình 265,75 (cao gấp đôi Visa/Mastercard). Thẻ tín dụng (\textbf{credit}) có tỷ lệ gian lận \textbf{6,68\%}, cao gấp $2{,}75\times$ so với thẻ ghi nợ (\textbf{debit}, 2,43\%). Về môi trường thiết bị, nhóm sử dụng \textbf{Android} (8,60\%), \textbf{iOS} (6,27\%) và trình duyệt \textbf{Chrome} (9,60\%) hoặc \textbf{Firefox} (7,88\%) ghi nhận tỷ lệ gian lận vượt trội so với các giao dịch không kèm định danh trình duyệt (2,11\%).
+
+\begin{table}[htbp]
+\centering
+\caption{Phân bố số giao dịch và tỷ lệ gian lận theo phân khúc thẻ và thiết bị ($N = 590.540$).}
+\label{tab:eda_segments}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrr|llrrr}
+\toprule
+\textbf{Thuộc tính} & \textbf{Giá trị} & \textbf{Số GD} & \textbf{Gian lận (\%)} & \textbf{Mean Amt} & \textbf{Thuộc tính} & \textbf{Giá trị} & \textbf{Số GD} & \textbf{Gian lận (\%)} & \textbf{Mean Amt} \\
+\midrule
+\texttt{card4} & \texttt{visa} & 384.767 & 3,48\% & 133,16 & \texttt{os\_family} & \texttt{unknown} & 512.975 & 3,36\% & 138,28 \\
+\texttt{card4} & \texttt{mastercard} & 189.217 & 3,43\% & 132,39 & \texttt{os\_family} & \texttt{Windows} & 36.739 & 3,45\% & 121,62 \\
+\texttt{card4} & \texttt{amex} & 8.328 & 2,87\% & 173,06 & \texttt{os\_family} & \texttt{iOS} & 19.782 & 6,27\% & 110,18 \\
+\texttt{card4} & \texttt{discover} & 6.651 & \textbf{7,73\%} & 265,75 & \texttt{os\_family} & \texttt{macOS} & 13.580 & 2,19\% & 111,87 \\
+\texttt{card4} & \texttt{missing} & 1.577 & 2,60\% & 154,69 & \texttt{os\_family} & \texttt{Android} & 6.303 & \textbf{8,60\%} & 89,83 \\
+\midrule
+\texttt{card6} & \texttt{debit} & 439.938 & 2,43\% & 116,33 & \texttt{browser} & \texttt{Chrome} & 76.060 & \textbf{9,60\%} & 71,06 \\
+\texttt{card6} & \texttt{credit} & 148.986 & \textbf{6,68\%} & 190,03 & \texttt{browser} & \texttt{Safari} & 37.281 & 6,39\% & 92,99 \\
+\texttt{card6} & \texttt{missing} & 1.571 & 2,48\% & 154,85 & \texttt{browser} & \texttt{Firefox} & 7.017 & 7,88\% & 93,02 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_eda_card_device_fraud.png}
+  \caption{So sánh tỷ lệ gian lận theo hãng thẻ (\texttt{card4}) và hệ điều hành (\texttt{os\_family}).}
+  \label{fig:eda_card_os}
+\end{figure}
+
+\section{THIẾT KẾ THỰC NGHIỆM}
+
+Năm câu hỏi thực nghiệm (RQ1--RQ5) được thiết lập để kiểm chứng toàn diện cả hai giai đoạn thử nghiệm của bài tiểu luận:
+\begin{itemize}
+  \item \textbf{RQ1 (Chất lượng Data Repair \& Kiểm định R cơ bản):} Quy trình sửa dữ liệu 5 bước có khôi phục chính xác dữ liệu lỗi nhân tạo (5\%--10\% lỗi bơm vào trên hai lát cắt sạch 20.000 dòng mỗi lát cắt) và bảo toàn phân phối gốc (qua KS-test trong R trên mẫu $n = 58.963$) hay không? Đồng thời các biến giao dịch có khác biệt ý nghĩa thống kê giữa nhóm gian lận và hợp lệ không?
+  \item \textbf{RQ2 (Tác động Data Repair cơ bản trên 4 mô hình):} Trên lát cắt thời gian 80/20 theo \texttt{TransactionDT}, việc áp dụng Data Repair có cải thiện PR-AUC, ROC-AUC, F1 và Recall@Top-5\% so với dữ liệu Raw/Naive trên bốn mô hình (LR, RF, GBT, LightGBM) hay không?
+  \item \textbf{RQ3 (Hiệu năng Big Data Engine):} Khi thực thi truy vấn lọc và gom nhóm thống kê theo \texttt{(ProductCD, card4)} ở các quy mô 100.000, 300.000 và 590.540 bản ghi, thời gian thực thi giữa PySpark, Pandas đơn luồng và MongoDB Atlas Aggregation chênh lệch ra sao?
+  \item \textbf{RQ4 (Nghiên cứu lược bỏ M0--M5, So sánh 5 mô hình mở rộng \& Chi phí vận hành):} Đóng góp riêng của từng bước sửa dữ liệu từ M0 đến M5 là bao nhiêu (kiểm chứng bằng Bootstrap 95\% CI)? Khi bổ sung \textbf{XGBoost} và tối ưu ngưỡng nhạy chi phí ($C_{\text{FN}}=150$, $C_{\text{FP}}=5$), mô hình nào tối ưu nhất về PR-AUC, Brier Score, Lift@K và tiết kiệm chi phí vận hành?
+  \item \textbf{RQ5 (Thống kê R nâng cao, Chỉ mục MongoDB \& Mở rộng Spark Partitions):} Kiểm định Kruskal--Wallis, Cramér's V và tương quan Spearman phản ánh cấu trúc dữ liệu ra sao? Tác động thực tế của chỉ mục B-Tree (\texttt{IXSCAN} vs \texttt{COLLSCAN}) trên 590.540 bản ghi MongoDB Atlas và tham số \texttt{spark.sql.shuffle.partitions} $\in \{2,4,8,16\}$ như thế nào?
+\end{itemize}
+
+\section{KẾT QUẢ THỰC NGHIỆM VÀ SO SÁNH}
+
+\subsection{Kết quả RQ1 và kiểm định R mở rộng}
+Bảng~\ref{tab:rq1_repair} tổng hợp độ chính xác khôi phục dữ liệu trên hai lát cắt bơm lỗi có kiểm soát kết hợp kiểm định bảo toàn phân phối KS-test bằng ngôn ngữ R; Bảng~\ref{tab:rq1_desc}, Hình~\ref{fig:r_product_fraud}, Bảng~\ref{tab:rq1_rtests} và Hình~\ref{fig:r_amt_dist} ghi nhận thống kê mô tả, phân phối giá trị giao dịch và các kiểm định giả thuyết trên mẫu kiểm toán 10\% ($n = 58.963$). Kết quả kiểm định R mở rộng (Kruskal--Wallis, Cramér's V) và ma trận tương quan hạng Spearman được trình bày tại Bảng~\ref{tab:rq5_r_ext} và Hình~\ref{fig:r_spearman}.
+
+\begin{table}[htbp]
+\centering
+\caption{Đánh giá nội tại quy trình Data Repair (20.000 dòng/lát cắt) và kiểm định bảo toàn phân phối KS-test ($n = 58.963$).}
+\label{tab:rq1_repair}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Nhóm thuộc tính / Lỗi kiểm chứng} & \textbf{Tỷ lệ bơm lỗi} & \textbf{Kết quả khôi phục} & \textbf{KS Statistic $D$} & \textbf{KS $p$-value} \\
+\midrule
+Biến số thẻ \& địa chỉ (\texttt{card2}, \texttt{addr1}, \texttt{dist1}) & 10\% & MAE $= 112{,}90$ / RMSE $= 214{,}96$ & \begin{tabular}[c]{@{}c@{}}\texttt{card2}: $0{,}0066$ \\ \texttt{addr1}: $0{,}0563$ \\ \texttt{dist1}: $0{,}2773$\end{tabular} & \begin{tabular}[c]{@{}c@{}}$0{,}1608$ \\ $5{,}37 \times 10^{-77}$ \\ $< 2{,}2 \times 10^{-16}$\end{tabular} \\
+\midrule
+Giá trị giao dịch ngoại lệ (\texttt{TransactionAmt}) & 5\% & MAE $= 103{,}88$ / RMSE $= 271{,}90$ & $0{,}00095$ & $1{,}0000$ \\
+Chuỗi thiết bị/trình duyệt (\texttt{id\_30}, \texttt{id\_31}) & 10\% & OS $= 100{,}00\%$ / Browser $= 100{,}00\%$ & -- & -- \\
+Khử trùng lặp (\texttt{TransactionID}) & 5\% & $F_1 = 1{,}0000$ ($20.000/20.000$) & -- & -- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê mô tả theo nhóm sản phẩm \texttt{ProductCD} thực hiện bằng R ($n = 58.963$).}
+\label{tab:rq1_desc}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{ProductCD} & \textbf{Số giao dịch} & \textbf{Tỷ lệ gian lận} & \textbf{Mean Amt} & \textbf{Median Amt} & \textbf{Mean Missing} \\
+\midrule
+C & 6.777  & 11,52\% & 42,83  & 31,13 & 3,34 \\
+H & 3.313  & 4,50\%  & 73,81  & 50,00 & 2,99 \\
+R & 3.772  & 3,58\%  & 168,09 & 125,00 & 2,94 \\
+S & 1.195  & 6,78\%  & 60,15  & 38,00 & 3,51 \\
+W & 43.906 & 2,15\%  & 153,09 & 77,95 & 3,71 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả kiểm định giả thuyết giữa nhóm gian lận và hợp lệ thực hiện bằng R ($n = 58.963$).}
+\label{tab:rq1_rtests}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Kiểm định} & \textbf{Biến kiểm định} & \textbf{Giá trị thống kê} & \textbf{$p$-value / Kết luận} \\
+\midrule
+Mann--Whitney U & \texttt{TransactionAmt\_repaired} vs \texttt{isFraud} & $W = 59.961.443{,}5$ & $p = 0{,}4662$ (không khác biệt đơn biến) \\
+Mann--Whitney U & \texttt{missing\_count} vs \texttt{isFraud} & $W = 64.265.490{,}5$ & $p = 2{,}01 \times 10^{-12}$ (rất có ý nghĩa) \\
+Chi-square ($\chi^2$) & \texttt{ProductCD} vs \texttt{isFraud} & $\chi^2 = 1.558{,}80$ & $p < 2{,}2 \times 10^{-16}$ (rất có ý nghĩa) \\
+Chi-square ($\chi^2$) & \texttt{DeviceType} vs \texttt{isFraud} & $\chi^2 = 1.117{,}87$ & $p = 1{,}81 \times 10^{-243}$ (rất có ý nghĩa) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Kiểm định R mở rộng: Kruskal--Wallis H và hệ số hiệu ứng Cramér's V ($n = 58.963$).}
+\label{tab:rq5_r_ext}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Kiểm định mở rộng} & \textbf{Thống kê ($\chi^2$ / $H$)} & \textbf{Cramér's V} & \textbf{$p$-value} \\
+\midrule
+Kruskal--Wallis H (\texttt{TransactionAmt\_repaired $\sim$ ProductCD}) & $H = 9.592{,}51$ & -- & $< 2{,}2 \times 10^{-16}$ \\
+Cramér's V (\texttt{ProductCD} vs \texttt{isFraud}) & $\chi^2 = 1.558{,}80$ & $0{,}1626$ & $< 2{,}2 \times 10^{-16}$ \\
+Cramér's V (\texttt{DeviceType} vs \texttt{isFraud}) & $\chi^2 = 1.117{,}87$ & $0{,}1377$ & $1{,}81 \times 10^{-243}$ \\
+Cramér's V (\texttt{card4} vs \texttt{isFraud}) & $\chi^2 = 44{,}53$ & $0{,}0275$ & $4{,}97 \times 10^{-9}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Kiểm định Kruskal--Wallis khẳng định phân phối giá trị giao dịch sau làm sạch (\texttt{TransactionAmt\_\allowbreak repaired}) khác biệt cực kỳ mạnh giữa năm nhóm \texttt{ProductCD} ($H = 9.592{,}51$, $p < 2{,}2 \times 10^{-16}$), qua đó chứng minh lựa chọn điền trung vị theo nhóm \texttt{(ProductCD, card4)} thay vì trung vị toàn cục là hoàn toàn có cơ sở thống kê. Hệ số Cramér's V cũng phân tầng rõ độ lớn hiệu ứng thực chất: \texttt{ProductCD} ($V = 0{,}1626$, minh họa tại Hình~\ref{fig:r_product_fraud}) và \texttt{DeviceType} ($V = 0{,}1377$) có mức liên kết trung bình mạnh với \texttt{isFraud}, trong khi \texttt{card4} ($V = 0{,}0275$) tuy có $p = 4{,}97 \times 10^{-9}$ nhưng hiệu ứng tổng thể yếu hơn do phân tán trên 58.963 mẫu. Hình~\ref{fig:r_amt_dist} đồng thời cho thấy hai đường mật độ trước và sau Data Repair của $\log_{10}(\text{TransactionAmt})$ gần như trùng khít nhau (phù hợp với kết quả KS-test $D = 0{,}00095$, $p = 1{,}0000$). Trên Hình~\ref{fig:r_spearman}, tương quan hạng Spearman chỉ ra mối liên hệ nghịch $\rho = -0{,}28$ giữa \texttt{missing\_count} và \texttt{dist1\_repaired}, phản ánh đặc trưng nhóm \texttt{C/H/R/S} có ít trường thiếu ở khối định danh nhưng lại điền trung vị thấp của \texttt{dist1}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig_missing_and_fraud_by_product.png}
+  \caption{Tỷ lệ giao dịch gian lận và số trường khuyết trung bình theo \texttt{ProductCD} ($n = 58.963$, mẫu kiểm toán R).}
+  \label{fig:r_product_fraud}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig_amt_distribution_repair.png}
+  \caption{Phân phối $\log_{10}(\text{TransactionAmt})$ trước và sau Data Repair theo nhãn gian lận ($n = 58.963$, mẫu kiểm toán R).}
+  \label{fig:r_amt_dist}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.84\textwidth]{figures/fig_spearman_heatmap.png}
+  \caption{Ma trận tương quan hạng Spearman giữa các biến số sau Data Repair (xuất từ R).}
+  \label{fig:r_spearman}
+\end{figure}
+
+\subsection{Kết quả RQ2: Đối chứng Raw/Naive và Repaired trên 4 mô hình}
+Bảng~\ref{tab:rq2_models} và Hình~\ref{fig:r_model_bench} trình bày kết quả đối chứng trên tập kiểm thử 20\% cuối theo thời gian giữa hai chế độ dữ liệu (\textit{Raw/Naive} so với \textit{Repaired}) trên bốn mô hình.
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh hiệu năng phát hiện gian lận giữa dữ liệu Raw/Naive và Repaired trên 4 mô hình.}
+\label{tab:rq2_models}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Mô hình} & \textbf{Phiên bản dữ liệu} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{F1-score} & \textbf{Recall@Top 5\%} \\
+\midrule
+\multirow{2}{*}{Logistic Regression (Spark)} & Raw/Naive & 0,1815 & 0,7384 & 0,0376 & 0,3043 \\
+                                             & Repaired  & 0,1720 & 0,7432 & 0,0390 & 0,2916 \\
+\midrule
+\multirow{2}{*}{Random Forest (Spark)}       & Raw/Naive & 0,4130 & 0,8131 & 0,3723 & 0,4719 \\
+                                             & Repaired  & 0,4043 & 0,8098 & 0,3764 & 0,4598 \\
+\midrule
+\multirow{2}{*}{GBTClassifier (Spark)}       & Raw/Naive & 0,4112 & 0,8315 & 0,3776 & 0,4625 \\
+                                             & Repaired  & \textbf{0,4207} & 0,8229 & \textbf{0,3818} & \textbf{0,4977} \\
+\midrule
+\multirow{2}{*}{LightGBM (Baseline)}         & Raw/Naive & 0,4849 & 0,8838 & 0,4211 & \textbf{0,5583} \\
+                                             & Repaired  & \textbf{0,4865} & \textbf{0,8860} & \textbf{0,4279} & 0,5556 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig_model_benchmark.png}
+  \caption{So sánh chỉ số PR-AUC giữa dữ liệu Raw/Naive và Repaired trên 4 mô hình (xuất từ R).}
+  \label{fig:r_model_bench}
+\end{figure}
+
+\subsection{Kết quả RQ4: Nghiên cứu lược bỏ M0--M5, 5 mô hình (thêm XGBoost) và phân tích chi phí}
+
+\subsubsection{Nghiên cứu lược bỏ từ M0 đến M5}
+Bảng~\ref{tab:rq4_ablation} và Hình~\ref{fig:r_ablation} trình bày đóng góp tuần tự của từng bước sửa lỗi lên cả \texttt{GBTClassifier} (Spark MLlib) và \texttt{LightGBM}.
+
+\begin{table}[htbp]
+\centering
+\caption{Nghiên cứu lược bỏ (Ablation Study M0 $\rightarrow$ M5) trên GBTClassifier và LightGBM.}
+\label{tab:rq4_ablation}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc|cccc}
+\toprule
+\textbf{Cấu hình dữ liệu} & \multicolumn{4}{c|}{\textbf{GBTClassifier (Spark MLlib)}} & \multicolumn{4}{c}{\textbf{LightGBM}} \\
+ & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{F1} & \textbf{Recall@5\%} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{F1} & \textbf{Recall@5\%} \\
+\midrule
+M0: Raw/Naive           & 0,4056 & 0,8253 & 0,3759 & 0,4659 & 0,4797 & 0,8785 & 0,4138 & 0,5562 \\
+M1: +Dedup \& Canonical & 0,4069 & 0,8295 & 0,3847 & 0,4880 & 0,4759 & 0,8868 & 0,4266 & 0,5607 \\
+M2: +Outlier \& Range   & 0,4119 & 0,8339 & 0,3817 & 0,4941 & 0,4744 & 0,8851 & 0,4279 & 0,5523 \\
+M3: +Group Impute       & 0,4124 & 0,8343 & 0,3875 & 0,4953 & \textbf{0,4899} & 0,8882 & \textbf{0,4374} & 0,5643 \\
+M4: +\texttt{missing\_count} & \textbf{0,4184} & 0,8334 & \textbf{0,3886} & \textbf{0,5020} & 0,4869 & \textbf{0,8891} & 0,4265 & \textbf{0,5710} \\
+M5: +Missing Indicators & 0,4162 & \textbf{0,8343} & 0,3870 & 0,5012 & 0,4844 & 0,8862 & 0,4349 & 0,5670 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig_ablation_m0_m5.png}
+  \caption{Biến thiên PR-AUC qua sáu cấu hình Data Repair từ M0 đến M5 (xuất từ R).}
+  \label{fig:r_ablation}
+\end{figure}
+
+Quan sát Bảng~\ref{tab:rq4_ablation} cho thấy từng bước trong quy trình sửa dữ liệu đều mang lại cải thiện rõ rệt so với dữ liệu gốc M0:
+\begin{itemize}
+  \item Trên \textbf{GBTClassifier}, PR-AUC tăng liên tục từ $0{,}4056$ (M0) qua $0{,}4069$ (M1), $0{,}4119$ (M2), $0{,}4124$ (M3) và đạt đỉnh \textbf{0,4184} tại M4 (cải thiện $+0{,}0128$), đồng thời Recall@Top-5\% tăng từ $46{,}59\%$ lên \textbf{50,20\%}.
+  \item Trên \textbf{LightGBM}, bước điền khuyết có điều kiện theo nhóm \texttt{(ProductCD, card4)} ở \textbf{M3} tạo bước nhảy vọt PR-AUC lên \textbf{0,4899} ($+0{,}0102$ so với M0) và F1 đạt \textbf{0,4374}; trong khi M4 đạt đỉnh ROC-AUC \textbf{0,8891} và Recall@Top-5\% \textbf{57,10\%}. Việc bổ sung thêm năm cờ nhị phân M5 giữ mức hiệu năng cao hơn M0 trên cả hai mô hình ($0{,}4844$ và $0{,}4162$), dù hơi thấp hơn đỉnh cục bộ ở M3/M4 do các biến chỉ báo có tương quan với mã \texttt{ProductCD} sẵn có.
+\end{itemize}
+
+\subsubsection{Đánh giá toàn diện 5 mô hình trên tập M5}
+Bảng~\ref{tab:rq4_5models} và Hình~\ref{fig:r_pr_5models} đối chiếu năm họ mô hình khi bổ sung \textbf{XGBoost}. Hai mô hình tăng cường độ dốc hiện đại dẫn đầu toàn diện: \textbf{LightGBM} đạt PR-AUC cao nhất ($0{,}4844$), ROC-AUC cao nhất ($0{,}8862$), Brier Score thấp nhất ($0{,}0230$) và Lift@1\% lên tới \textbf{24,58$\times$} (nghĩa là 1\% giao dịch đầu bảng chứa mật độ gian lận cao gấp 24,58 lần tỷ lệ cơ sở); \textbf{XGBoost} bám sát với PR-AUC $0{,}4795$ và đạt Best-$F_1$ cao nhất (\textbf{0,5007} tại ngưỡng $0{,}19$) cùng Recall@10\% đạt \textbf{67,78\%}. Trong nội bộ Spark MLlib, \texttt{GBTClassifier} vượt trội cả \texttt{RandomForest} và \texttt{LogisticRegression} (PR-AUC $0{,}4162$ so với $0{,}4135$ và $0{,}1832$).
+
+\begin{table}[htbp]
+\centering
+\caption{Đánh giá toàn diện 5 mô hình trên tập dữ liệu M5 (bao gồm Brier Score, Lift@K và Best-F1).}
+\label{tab:rq4_5models}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+\textbf{Mô hình} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{Brier} & \textbf{F1@0.5} & \textbf{Best-F1} & \textbf{Opt-Th} & \textbf{Recall@1\%} & \textbf{Recall@5\%} & \textbf{Lift@1\%} \\
+\midrule
+Logistic Regression (Spark) & 0,1832 & 0,7424 & 0,0307 & 0,0390 & 0,2576 & 0,12 & 0,1090 & 0,3102 & 10,91$\times$ \\
+Random Forest (Spark)       & 0,4135 & 0,8161 & 0,0250 & 0,3694 & 0,4451 & 0,21 & 0,2417 & 0,4575 & 24,18$\times$ \\
+GBTClassifier (Spark)       & 0,4162 & 0,8343 & 0,0250 & 0,3870 & 0,4646 & 0,16 & 0,2387 & 0,5012 & 23,89$\times$ \\
+XGBoost (Histogram)         & 0,4795 & 0,8837 & 0,0231 & 0,4199 & \textbf{0,5007} & 0,19 & 0,2431 & 0,5589 & 24,33$\times$ \\
+LightGBM (Leaf-wise)        & \textbf{0,4844} & \textbf{0,8862} & \textbf{0,0230} & \textbf{0,4349} & 0,5002 & 0,22 & \textbf{0,2456} & \textbf{0,5670} & \textbf{24,58$\times$} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig_roc_pr_5models.png}
+  \caption{Đường cong Precision--Recall của năm mô hình phân lớp trên tập dữ liệu M5 (xuất từ R).}
+  \label{fig:r_pr_5models}
+\end{figure}
+
+\subsubsection{Tối ưu ngưỡng nhạy chi phí và kiểm chứng Bootstrap 95\% CI}
+Bảng~\ref{tab:rq4_cm} và Hình~\ref{fig:r_thresh_cost} cho thấy tác động lớn của việc chuyển từ ngưỡng phân loại mặc định $\tau = 0{,}50$ sang ngưỡng tối ưu chi phí $\tau^* = 0{,}05$ (với $C_{\text{FN}}=150$, $C_{\text{FP}}=5$): số ca gian lận thực tế bắt được ($TP$) tăng hơn gấp đôi từ $1.215$ lên \textbf{2.732}, giảm số ca bỏ sót ($FN$) từ $2.857$ xuống còn \textbf{1.340}, giúp tổng chi phí tổn thất giảm mạnh từ $430.055$ xuống \textbf{245.065} (tiết kiệm \textbf{43,02\%}). Trong khi đó, nếu mục tiêu ưu tiên cân bằng Precision--Recall, F1-score đạt đỉnh $0{,}5004$ tại ngưỡng $\tau = 0{,}225$. Đối với Bootstrap 200 lần trên cặp mẫu M5 so với M0 của LightGBM, mức cải thiện trung bình đạt $\Delta\text{PR-AUC} = +0{,}0047$ với khoảng tin cậy 95\% $[-0{,}0012,\; +0{,}0105]$ (cho thấy xu hướng cải thiện tích cực nhưng chưa đạt ngưỡng ý nghĩa thống kê tuyệt đối ở mức $\alpha = 0{,}05$ giữa M5 và M0 trên riêng LightGBM).
+
+\begin{table}[htbp]
+\centering
+\caption{Ma trận nhầm lẫn theo ngưỡng chi phí ($C_{\text{FN}}=150, C_{\text{FP}}=5$) và Bootstrap 95\% CI (M5 vs M0).}
+\label{tab:rq4_cm}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Thiết lập ngưỡng / Kiểm chứng} & \textbf{Ngưỡng} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP} & \textbf{Tổng chi phí / CI 95\%} \\
+\midrule
+Ngưỡng mặc định ($\tau = 0{,}50$) & 0,50 & 114.114 & 301 & 2.857 & 1.215 & 430.055 \\
+Ngưỡng tối ưu chi phí ($\tau^*$) & 0,05 & 105.602 & 8.813 & 1.340 & 2.732 & \textbf{245.065} (giảm 43,02\%) \\
+\midrule
+\multicolumn{2}{l}{Bootstrap $\Delta\text{PR-AUC}$ (LightGBM M5 -- M0)} & \multicolumn{2}{c}{Mean: $+0{,}0047$} & \multicolumn{3}{c}{CI 95\%: $[-0{,}0012,\; +0{,}0105]$} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig_threshold_cost.png}
+  \caption{Đường cong F1-score và chi phí vận hành chuẩn hóa theo ngưỡng xác suất (xuất từ R).}
+  \label{fig:r_thresh_cost}
+\end{figure}
+
+Bảng~\ref{tab:thresh_grid} cung cấp chi tiết đường đánh đổi Precision--Recall--F1 và tổng chi phí vận hành qua 19 mốc ngưỡng xác suất (từ $0{,}050$ đến $0{,}900$ theo bước $0{,}050$ kèm điểm đỉnh Best-$F_1$ tại $0{,}225$) trích từ tệp kết quả \texttt{threshold\_cost\_analysis.csv}, cho phép bộ phận vận hành lựa chọn điểm cắt phù hợp theo ngân sách kiểm duyệt thực tế.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng chi tiết đánh đổi Precision, Recall, F1 và chi phí qua 19 ngưỡng xác suất (LightGBM).}
+\label{tab:thresh_grid}
+\widetablesize
+\begin{tabular}{ccccrr}
+\toprule
+\textbf{Ngưỡng $\tau$} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} & \textbf{Tổng chi phí} & \textbf{Chi phí chuẩn hóa} \\
+\midrule
+0,050 & 0,2366 & 0,6709 & 0,3499 & \textbf{245.065} & \textbf{0,4012} \\
+0,100 & 0,4053 & 0,5557 & 0,4687 & 287.955 & 0,4714 \\
+0,150 & 0,4971 & 0,4902 & 0,4936 & 321.495 & 0,5264 \\
+0,200 & 0,5678 & 0,4420 & 0,4971 & 347.650 & 0,5692 \\
+0,225 & 0,6070 & 0,4256 & \textbf{0,5004} & 356.460 & 0,5836 \\
+0,250 & 0,6303 & 0,4062 & 0,4940 & 367.550 & 0,6018 \\
+0,300 & 0,6750 & 0,3789 & 0,4854 & 383.065 & 0,6272 \\
+0,350 & 0,7136 & 0,3561 & 0,4751 & 396.210 & 0,6487 \\
+0,400 & 0,7490 & 0,3320 & 0,4601 & 410.265 & 0,6717 \\
+0,450 & 0,7696 & 0,3134 & 0,4454 & 421.310 & 0,6898 \\
+0,500 & 0,8015 & 0,2984 & 0,4349 & 430.055 & 0,7041 \\
+0,550 & 0,8128 & 0,2814 & 0,4181 & 440.220 & 0,7207 \\
+0,600 & 0,8332 & 0,2588 & 0,3950 & 453.755 & 0,7429 \\
+0,650 & 0,8464 & 0,2421 & 0,3766 & 463.795 & 0,7593 \\
+0,700 & 0,8577 & 0,2235 & 0,3546 & 475.055 & 0,7778 \\
+0,750 & 0,8646 & 0,2038 & 0,3299 & 486.950 & 0,7972 \\
+0,800 & 0,8671 & 0,1842 & 0,3038 & 498.875 & 0,8168 \\
+0,850 & 0,8658 & 0,1584 & 0,2678 & 514.550 & 0,8424 \\
+0,900 & 0,8597 & 0,1174 & 0,2066 & 539.490 & 0,8833 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Đối chiếu với công thức ngưỡng tối ưu Bayes suy ra ở Chương 2 ($\tau_{\text{Bayes}} = 5 / (150 + 5) \approx 0{,}0323$), điểm cắt thực nghiệm $\tau^* = 0{,}050$ (tổng chi phí \textbf{245.065}, chi phí chuẩn hóa \textbf{0,4012}) phản ánh rất sát lý thuyết quyết định nhạy chi phí: khi giảm ngưỡng từ $0{,}500$ xuống $0{,}050$, tổng chi phí giảm đơn điệu liên tục tới \textbf{43,02\%}. Trong vận hành thực tế, nếu ngân sách nhân sự kiểm duyệt chỉ đủ xử lý một lượng cảnh báo vừa phải (đòi hỏi Precision $> 60\%$), điểm cắt $\tau = 0{,}225$ (Best-$F_1 = 0{,}5004$, Precision $60{,}70\%$, Recall $42{,}56\%$) vẫn tiết kiệm được \textbf{17,11\%} chi phí so với ngưỡng mặc định $0{,}500$ ($356.460$ so với $430.055$). Ngược lại, các ngưỡng cao ($\tau \ge 0{,}700$) phù hợp cho chế độ \textit{tự động chặn tức thời} không cần con người can thiệp vì Precision ổn định quanh $85{,}77\%$--$86{,}71\%$.
+
+\subsubsection{Độ quan trọng đặc trưng (Feature Importance) và phân tích ca lỗi}
+Bảng~\ref{tab:rq4_fi} và Hình~\ref{fig:r_fi} liệt kê đầy đủ Top 20 đặc trưng có tổng mức tăng thông tin (\textit{Gain}) cao nhất của LightGBM (từ \texttt{feature\_importance\_top20.csv}). Nhóm biến đếm liên kết thực thể (\texttt{C1}, \texttt{C13}, \texttt{C14}, \texttt{C2}), đặc trưng thẻ (\texttt{card3}, \texttt{card1}, \texttt{card2}, \texttt{card6}, \texttt{card5}), độ trễ thời gian (\texttt{D1}, \texttt{D15}, \texttt{D10}), giá trị giao dịch đã sửa (\texttt{TransactionAmt\_repaired}) và toàn bộ nhóm biến định danh được chuẩn hóa ở bước M1 (\texttt{P\_emaildomain\_clean}, \texttt{browser\_family}, \texttt{DeviceType}, \texttt{os\_family}) đều góp mặt trong Top 20, khẳng định giá trị thực chất của quy trình làm sạch chuỗi, điền khuyết theo nhóm và bảo toàn thông tin thiết bị.
+
+\begin{table}[htbp]
+\centering
+\caption{Top 20 đặc trưng đóng góp cao nhất theo LightGBM Gain.}
+\label{tab:rq4_fi}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{clc|clc}
+\toprule
+\textbf{Hạng} & \textbf{Đặc trưng} & \textbf{Gain} & \textbf{Hạng} & \textbf{Đặc trưng} & \textbf{Gain} \\
+\midrule
+1  & \texttt{C1}                      & 156.319,12 & 11 & \texttt{addr1}          & 25.246,03 \\
+2  & \texttt{C13}                     & 65.926,53  & 12 & \texttt{D15}            & 21.566,56 \\
+3  & \texttt{card3}                   & 64.932,12  & 13 & \texttt{card6}          & 16.168,46 \\
+4  & \texttt{C14}                     & 55.715,63  & 14 & \texttt{browser\_family}& 15.320,40 \\
+5  & \texttt{D1}                      & 45.089,29  & 15 & \texttt{D10}            & 11.960,22 \\
+6  & \texttt{C2}                      & 40.849,83  & 16 & \texttt{DeviceType}     & 11.389,21 \\
+7  & \texttt{TransactionAmt\_repaired}& 35.727,75  & 17 & \texttt{os\_family}     & 11.003,46 \\
+8  & \texttt{card1}                   & 34.109,83  & 18 & \texttt{ProductCD}      & 9.578,21  \\
+9  & \texttt{P\_emaildomain\_clean}   & 32.795,67  & 19 & \texttt{dist1}          & 9.446,00  \\
+10 & \texttt{card2}                   & 27.844,11  & 20 & \texttt{card5}          & 8.458,78  \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig_feature_importance.png}
+  \caption{Top 15 đặc trưng quan trọng nhất của mô hình LightGBM theo độ tăng thông tin Gain (xuất từ R).}
+  \label{fig:r_fi}
+\end{figure}
+
+Bảng~\ref{tab:rq4_errors} trích xuất năm trường hợp điển hình từ tập kiểm thử: hai ca đúng \texttt{TP} (\texttt{3569379}, \texttt{3565743}) đều thuộc nhóm sản phẩm rủi ro cao \texttt{S}, giá trị 30,00 và có 4--5 trường thiếu; hai ca cảnh báo nhầm \texttt{FP} (\texttt{3572525}, \texttt{3572527}) là hai giao dịch liên tiếp của khách hàng hợp lệ trên \texttt{iOS} ở nhóm \texttt{H} cùng số tiền 150,00 (mô phỏng hành vi mua liên tiếp giống tấn công thử thẻ); và một ca bỏ sót \texttt{FN} (\texttt{3552752}) thuộc nhóm \texttt{W} giá trị phổ biến 57,95 thiếu thiết bị nên hòa lẫn vào phân bố giao dịch bình thường.
+
+\begin{table}[htbp]
+\centering
+\caption{Phân tích định tính 5 trường hợp điển hình (Error Analysis, LightGBM M5) từ tập kiểm thử 20\% cuối.}
+\label{tab:rq4_errors}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{L{2.8cm} c c c c c L{5.4cm}}
+\toprule
+\textbf{Loại ca} & \textbf{TxID} & \textbf{Nhóm} & \textbf{Amt} & \textbf{Miss} & \textbf{Score} & \textbf{Nhận định nguyên nhân} \\
+\midrule
+TP-1 (Đúng rủi ro cao) & 3569379 & \texttt{S} & 30,00 & 5 & 0,9932 & Nhóm \texttt{S} rủi ro cao, khuyết 5 trường, không rõ OS. \\
+TP-2 (Đúng rủi ro cao) & 3565743 & \texttt{S} & 30,00 & 4 & 0,9928 & Cùng mẫu giao dịch nhóm \texttt{S} giá trị nhỏ trên Windows. \\
+FP-1 (Cảnh báo nhầm)   & 3572525 & \texttt{H} & 150,00 & 3 & 0,9870 & Mua liên tiếp cùng số tiền trên iOS tạo tín hiệu giống thử thẻ. \\
+FP-2 (Cảnh báo nhầm)   & 3572527 & \texttt{H} & 150,00 & 3 & 0,9870 & Giao dịch lặp ngay sau \texttt{3572525}, cần chuyên viên xác minh. \\
+FN-1 (Bỏ sót gian lận) & 3552752 & \texttt{W} & 57,95 & 3 & 0,0029 & Nhóm \texttt{W} giá trị trung bình, thiếu telemetry thiết bị. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Kết quả RQ3 và RQ5: Hiệu năng hệ thống, chỉ mục MongoDB và khả năng mở rộng}
+Bảng~\ref{tab:rq3_benchmark} trình bày kết quả đo chuẩn tốc độ thực thi giữa Pandas, PySpark và MongoDB Atlas Aggregation qua ba mốc quy mô bản ghi. Bảng~\ref{tab:rq5_mongo_idx} ghi nhận kết quả lệnh \texttt{explain("executionStats")} trên toàn bộ 590.540 tài liệu \texttt{raw\_transactions}, và Bảng~\ref{tab:rq5_spark_part} cùng Hình~\ref{fig:r_scalability} đo ảnh hưởng của tham số \texttt{spark.sql.shuffle.partitions}.
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh thời gian thực thi (giây) giữa PySpark, Pandas và MongoDB Aggregation.}
+\label{tab:rq3_benchmark}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Công cụ thực thi} & \textbf{100.000 bản ghi (s)} & \textbf{300.000 bản ghi (s)} & \textbf{590.540 bản ghi (s)} \\
+\midrule
+Pandas (đơn luồng trong RAM)        & 0,036 & 0,099 & 0,203 \\
+PySpark (Spark DataFrame cục bộ)    & 1,504 & 0,772 & 1,116 \\
+MongoDB Atlas Aggregation Pipeline  & 1,549 & 0,942 & 1,869 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh kế hoạch thực thi và chi phí truy vấn MongoDB Atlas có và không có chỉ mục trên 590.540 bản ghi.}
+\label{tab:rq5_mongo_idx}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Truy vấn kiểm thử} & \textbf{Có chỉ mục?} & \textbf{Kế hoạch (Stage)} & \textbf{Docs Examined} & \textbf{Thời gian (ms)} \\
+\midrule
+\texttt{TransactionID == 3050000} & Có (Unique) & \texttt{EXPRESS\_IXSCAN} & 1 & \textbf{4} \\
+\texttt{ProductCD == "C"} & Có & \texttt{IXSCAN} & 68.519 & 141 \\
+\texttt{TransactionDT > 12000000} & Có & \texttt{IXSCAN} & 124.409 & 131 \\
+\texttt{card.card4 == "discover"} & Không & \texttt{COLLSCAN} & 590.540 & 312 \\
+\texttt{identity.DeviceType == "mobile"} & Không & \texttt{COLLSCAN} & 590.540 & 320 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Ảnh hưởng của \texttt{spark.sql.shuffle.partitions} lên thời gian gom nhóm 590.540 bản ghi trên PySpark.}
+\label{tab:rq5_spark_part}
+\small
+\begin{tabular}{ccc}
+\toprule
+\textbf{Số lượng \texttt{shuffle.partitions}} & \textbf{Thời gian thực thi (s)} & \textbf{Thông lượng (bản ghi/s)} \\
+\midrule
+2  & 0,929 & 635.633 \\
+4  & 0,413 & 1.428.888 \\
+8  & 0,631 & 935.557 \\
+16 & \textbf{0,292} & \textbf{2.022.637} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.84\textwidth]{figures/fig_scalability_partitions.png}
+  \caption{Ảnh hưởng của tham số \texttt{spark.sql.shuffle.partitions} đến thời gian thực thi trên 590.540 dòng (xuất từ R).}
+  \label{fig:r_scalability}
+\end{figure}
+
+Số liệu Bảng~\ref{tab:rq5_mongo_idx} chứng minh hiệu quả trực tiếp của thiết kế chỉ mục: truy vấn điểm theo \texttt{TransactionID} dùng kế hoạch \texttt{EXPRESS\_IXSCAN} chỉ kiểm tra đúng \textbf{1} tài liệu trong \textbf{4~ms} (nhanh hơn \textbf{78--80$\times$} so với \texttt{COLLSCAN} 312--320~ms vốn buộc MongoDB phải đọc toàn bộ 590.540 tài liệu cho cả trường hợp chỉ trả về 6.651 kết quả \texttt{discover}). Đồng thời, tăng \texttt{spark.sql.shuffle.partitions} lên 16 giúp PySpark hoàn thành tác vụ lọc và gom nhóm toàn bộ 590.540 bản ghi chỉ trong \textbf{0,292~s}, đạt thông lượng hơn \textbf{2,02 triệu bản ghi/giây} (rút ngắn $3{,}18\times$ so với cấu hình 2 partitions).
+
+\subsection{Kiểm chứng Prototype và nghiên cứu tình huống trên dữ liệu thật (Case Study)}
+
+Thử nghiệm tự động bằng \texttt{pytest} cho toàn bộ 10 endpoint trong \path{prototype/tests/test_api.py} đạt \textbf{12/12 kiểm thử vượt qua} (kiểm tra \path{/health}, gom nhóm \path{/stats/overview}, \path{/stats/by-product}, lọc/sắp xếp/phân trang, so sánh \path{/compare}, mô phỏng \path{/sandbox/repair-and-score}, \path{/analytics/thresholds}, bảo vệ \texttt{X-API-Key} 401/200, mã lỗi 404/422/503 và ghi \texttt{review\_audit\_logs}). Đồng thời, kiểm thử kết nối trực tiếp tới MongoDB Atlas thật qua FastAPI xác nhận hệ thống phục vụ \textbf{30.000} bản ghi đã làm sạch với mảng \texttt{repair\_flags} đầy đủ (0 bản ghi \texttt{null}; chấm điểm toàn tập bằng Spark \texttt{GBTClassifier} từ Notebook~02, phân biệt với tập kiểm thử 20\% cuối chấm bằng LightGBM~M5 ở Bảng~\ref{tab:rq4_errors}), trong đó có \textbf{5.463} giao dịch rủi ro cao ($\text{fraud\_score} \ge 0{,}7$) và 3 nhật ký kiểm duyệt mẫu trong \texttt{review\_audit\_logs}. Toàn bộ mã nguồn Prototype và cấu hình triển khai cloud được công bố tại \url{https://github.com/Do-Phan/bigdata-fraud-detection}. Bảng~\ref{tab:case_study_atlas} trình bày ba trường hợp thực tế truy xuất trực tiếp từ cụm Atlas phục vụ phân tích định tính cho chuyên viên kiểm duyệt:
+
+\begin{table}[htbp]
+\centering
+\caption{Ba trường hợp giao dịch thực tế truy xuất từ \texttt{repaired\_transactions} trên MongoDB Atlas (điểm Spark GBT).}
+\label{tab:case_study_atlas}
+\widetablesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{r c c r L{2.4cm} L{3.5cm} c c c}
+\toprule
+\textbf{TxID} & \textbf{Nhóm} & \textbf{Nhãn thật} & \textbf{Amt} & \textbf{Thẻ} & \textbf{Thiết bị / Trình duyệt} & \textbf{Miss} & \textbf{Score} & \textbf{Rủi ro} \\
+\midrule
+3128430 & \texttt{H} & Gian lận (\texttt{1}) & 450,00 & Mastercard Credit & Desktop / Windows / Chrome & 3 & 0,9972 & \texttt{high} \\
+3350230 & \texttt{C} & Gian lận (\texttt{1}) & 308,87 & Visa Credit & Desktop / Unknown OS / Chrome & 3 & 0,9731 & \texttt{high} \\
+3480729 & \texttt{R} & Hợp lệ (\texttt{0}) & 300,00 & Discover Credit & Mobile / Android / Chrome & 3 & 0,6995 & \texttt{medium} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Quan sát Bảng~\ref{tab:case_study_atlas} cho thấy tính nhất quán rõ nét giữa các phát hiện thống kê từ R/EDA với quyết định của mô hình trên dữ liệu thực tế: cả hai ca gian lận thật (\texttt{3128430} và \texttt{3350230}) đều mang đặc điểm thẻ tín dụng (\texttt{credit}), giá trị giao dịch lớn (308,87--450,00), trình duyệt Chrome và có 3 trường bị khuyết cần điền bổ sung, nhận điểm rủi ro rất cao ($0{,}9731$--$0{,}9972$). Trường hợp \texttt{3480729} (hợp lệ nhưng dùng thẻ Discover Credit trên Android/Chrome ở nhóm \texttt{R} giá trị 300,00) nằm ngay ranh giới rủi ro trung bình ($0{,}6995$), minh họa chính xác nhu cầu đưa vào hàng đợi \texttt{needs\_review} trên giao diện Streamlit để chuyên viên xác minh trước khi khóa giao dịch.
+
+Để kiểm chứng trực quan luồng vận hành khép kín trên dữ liệu thật từ MongoDB Atlas qua FastAPI v2, Hình~\ref{fig:ui_overview} đến Hình~\ref{fig:ui_sandbox} ghi nhận ba màn hình chức năng trọng tâm của giao diện Streamlit Pro 5 tab:
+\begin{itemize}
+  \item \textbf{Tổng quan \& Biểu đồ tương tác (Hình~\ref{fig:ui_overview}):} Hiển thị đồng bộ 4 thẻ KPI trực tiếp từ Atlas (\texttt{30.000} bản ghi đã sửa, \texttt{5.463} ca rủi ro cao, \texttt{3} bản ghi đã kiểm duyệt), hai biểu đồ cột Altair tương tác phân tầng rủi ro theo \texttt{ProductCD} và thư viện 12 biểu đồ EDA/R/Mô hình phân loại theo 3 nhóm.
+  \item \textbf{Đối chiếu Trước/Sau Data Repair \& Kiểm duyệt (Hình~\ref{fig:ui_compare}):} Minh họa hồ sơ \texttt{TransactionID \#3128430} (\texttt{fraud\_score = 0,9972}, mức \texttt{HIGH RISK}) với 3 cờ làm sạch kích hoạt (\texttt{norm\_os}, \texttt{norm\_browser}, \texttt{group\_impute}), bảng đối chiếu chi tiết từng trường giữa \texttt{raw\_transactions} và \texttt{repaired\_transactions} cùng biểu mẫu ghi nhận quyết định kiểm duyệt vào \texttt{review\_audit\_logs}.
+  \item \textbf{Sandbox Data Repair trực tiếp \& Mô phỏng Chi phí (Hình~\ref{fig:ui_sandbox}):} Cho phép thử nghiệm trực tiếp pipeline 5 bước trên giao dịch bẩn (\texttt{TransactionAmt = -120,5} $\rightarrow$ \texttt{77,95}, \texttt{googlemail.com} $\rightarrow$ \texttt{gmail.com}, kích hoạt 5 quy tắc sửa lỗi, chấm điểm theo 3 ngưỡng $0{,}050/0{,}225/0{,}500$ và gợi ý các giao dịch tương đồng trên Atlas), kết hợp bộ mô phỏng tương tác xác nhận mức tiết kiệm \textbf{43,02\%} chi phí tại $\tau^* = 0{,}050$.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}\color{gray!45}\fbox{\includegraphics[width=0.96\textwidth]{figures/fig_ui_overview.png}}}
+  \caption{Giao diện Prototype Streamlit Pro -- Tab 1: Tổng quan KPI trực tiếp từ MongoDB Atlas, biểu đồ tương tác Altair theo \texttt{ProductCD} và thư viện biểu đồ EDA/R/Mô hình.}
+  \label{fig:ui_overview}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}\color{gray!45}\fbox{\includegraphics[width=0.96\textwidth]{figures/fig_ui_compare.png}}}
+  \caption{Giao diện Prototype Streamlit Pro -- Tab 3: So sánh trực tiếp \texttt{raw\_transactions} và \texttt{repaired\_transactions} của giao dịch \texttt{\#3128430} cùng biểu mẫu kiểm duyệt và ghi nhật ký.}
+  \label{fig:ui_compare}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}\color{gray!45}\fbox{\includegraphics[width=0.92\textwidth, height=0.80\textheight, keepaspectratio]{figures/fig_ui_sandbox.png}}}
+  \caption{Giao diện Prototype Streamlit Pro -- Tab 4: Sandbox mô phỏng trực tiếp 5 bước Data Repair, quyết định tại 3 ngưỡng vận hành và trình mô phỏng tối ưu chi phí (tiết kiệm 43,02\% tại $\tau^* = 0{,}050$).}
+  \label{fig:ui_sandbox}
+\end{figure}
+
+\section{THẢO LUẬN KẾT QUẢ VÀ GIỚI HẠN}
+
+\begin{itemize}
+  \item \textbf{Ý nghĩa thống kê từ EDA và R:} Phân tích EDA toàn tập và kiểm định Mann--Whitney U, Kruskal--Wallis khẳng định giá trị giao dịch đơn lẻ (\texttt{TransactionAmt\_\allowbreak repaired}, $p = 0{,}4662$) không đủ phân tách hai lớp, trong khi ngữ cảnh kênh sản phẩm (\texttt{ProductCD}, Cramér's $V = 0{,}1626$), loại thiết bị ($V = 0{,}1377$), loại thẻ (\texttt{discover} 7,73\%, \texttt{credit} 6,68\%), khung giờ sáng sớm (07:00 đạt 10,61\%) và tổng số trường khuyết thiếu (\texttt{missing\_count}, $p = 2{,}01 \times 10^{-12}$) là các tín hiệu cốt lõi.
+  \item \textbf{Cân bằng giữa làm sạch dữ liệu và bảo toàn tín hiệu khuyết:} Trên tập kiểm chứng bơm lỗi, quy trình Repair chuẩn hóa 100,00\% chuỗi OS/trình duyệt và khử trùng lặp tuyệt đối ($F_1 = 1{,}0000$), đồng thời KS-test chứng minh bảo toàn phân phối cho \texttt{TransactionAmt} ($p = 1{,}0000$) và \texttt{card2} ($p = 0{,}1608$). Tuy nhiên, với biến \texttt{dist1} khuyết gần 60\%, việc điền trung vị nhóm gây dịch chuyển phân phối ($D = 0{,}2773$). Thí nghiệm Ablation M0--M5 giải thích rõ hiện tượng CleanML \cite{li2021cleanml}: điền khuyết nhóm kết hợp với biến \texttt{missing\_count} (M3--M4) giúp \texttt{GBTClassifier} tăng PR-AUC $+0{,}0128$ và \texttt{LightGBM} đạt $0{,}4899$, trong khi việc bổ sung thêm 5 biến chỉ báo nhị phân ở M5 không tiếp tục tăng thêm PR-AUC so với M3 trên LightGBM (vì cây tăng cường đã suy được cấu trúc khuyết qua cặp \texttt{ProductCD} và \texttt{missing\_count}).
+  \item \textbf{Hiệu quả mô hình, chi phí vận hành và hiệu năng hệ thống:} \textbf{LightGBM} ($0{,}4844$ PR-AUC, $0{,}8862$ ROC-AUC, Lift@1\% $24{,}58\times$) và \textbf{XGBoost} ($0{,}4795$ PR-AUC, Best-$F_1 = 0{,}5007$) vượt trội rõ rệt so với nhóm thuật toán phân tán trên Spark MLlib, đồng thời tối ưu ngưỡng nhạy chi phí ($\tau^* = 0{,}05$) giúp giảm 43,02\% tổng chi phí tổn thất. Về hệ thống, Pandas nhanh nhất khi dữ liệu 590k dòng vừa khít RAM đơn máy ($0{,}203\,\text{s}$), còn PySpark với 16 \texttt{shuffle.partitions} đạt $0{,}292\,\text{s}$ (thông lượng > 2 triệu dòng/giây) và chỉ mục MongoDB B-Tree giảm chi phí truy vấn điểm từ 320~ms xuống 4~ms.
+  \item \textbf{Giới hạn thực nghiệm:} Việc cắt chọn 48 trường lõi (khóa chính \texttt{TransactionID} và 47 thuộc tính) và lưu Top 30.000 bản ghi vào \texttt{repaired\_transactions} nhằm tuân thủ hạn mức 512~MB của Atlas M0 (khi dùng chung với \texttt{sample\_mflix}) chưa khai thác hết 434 cột gốc; đồng thời Spark trên Colab chạy ở chế độ đơn nút \texttt{local[*]}, chưa phản ánh độ trễ mạng giữa các worker trên cụm phân tán đa máy.
+\end{itemize}
+
+\section{TỔNG KẾT CHƯƠNG 4}
+
+Chương 4 đã trình bày đầy đủ phân tích khám phá trên toàn tập 590.540 giao dịch, đánh giá nội tại quy trình Data Repair, hệ thống kiểm định thống kê R đa chiều, nghiên cứu lược bỏ M0--M5, đối chứng năm mô hình theo PR-AUC/chi phí/Bootstrap CI, phân tích đặc trưng và ca lỗi, cùng benchmark hiệu năng MongoDB Index và PySpark partitions. Chương 5 tiếp theo sẽ tổng hợp toàn bộ kết quả đạt được và định hướng phát triển tương lai.

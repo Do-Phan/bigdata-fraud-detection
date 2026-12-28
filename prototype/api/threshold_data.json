@@ -1,0 +1,294 @@
+{
+  "model": "LightGBM (M5 Repaired)",
+  "cost_fn": 150.0,
+  "cost_fp": 5.0,
+  "default_threshold": 0.5,
+  "default_cost": 430055.0,
+  "optimal_cost_threshold": 0.05,
+  "optimal_cost": 245065.0,
+  "cost_savings_pct": 43.02,
+  "best_f1_threshold": 0.225,
+  "best_f1": 0.500361,
+  "items": [
+    {
+      "threshold": 0.05,
+      "precision": 0.236639,
+      "recall": 0.670923,
+      "f1": 0.349875,
+      "total_cost": 245065.0,
+      "normalized_cost": 0.40122
+    },
+    {
+      "threshold": 0.075,
+      "precision": 0.331753,
+      "recall": 0.601424,
+      "f1": 0.427624,
+      "total_cost": 268115.0,
+      "normalized_cost": 0.438957
+    },
+    {
+      "threshold": 0.1,
+      "precision": 0.405265,
+      "recall": 0.555747,
+      "f1": 0.468724,
+      "total_cost": 287955.0,
+      "normalized_cost": 0.471439
+    },
+    {
+      "threshold": 0.125,
+      "precision": 0.457081,
+      "recall": 0.519155,
+      "f1": 0.486145,
+      "total_cost": 306255.0,
+      "normalized_cost": 0.5014
+    },
+    {
+      "threshold": 0.15,
+      "precision": 0.497136,
+      "recall": 0.490177,
+      "f1": 0.493632,
+      "total_cost": 321495.0,
+      "normalized_cost": 0.526351
+    },
+    {
+      "threshold": 0.175,
+      "precision": 0.53397,
+      "recall": 0.467092,
+      "f1": 0.498297,
+      "total_cost": 333800.0,
+      "normalized_cost": 0.546496
+    },
+    {
+      "threshold": 0.2,
+      "precision": 0.567823,
+      "recall": 0.442043,
+      "f1": 0.4971,
+      "total_cost": 347650.0,
+      "normalized_cost": 0.569172
+    },
+    {
+      "threshold": 0.225,
+      "precision": 0.607005,
+      "recall": 0.425589,
+      "f1": 0.500361,
+      "total_cost": 356460.0,
+      "normalized_cost": 0.583595
+    },
+    {
+      "threshold": 0.25,
+      "precision": 0.630335,
+      "recall": 0.406189,
+      "f1": 0.494026,
+      "total_cost": 367550.0,
+      "normalized_cost": 0.601752
+    },
+    {
+      "threshold": 0.275,
+      "precision": 0.653404,
+      "recall": 0.391208,
+      "f1": 0.489401,
+      "total_cost": 376075.0,
+      "normalized_cost": 0.615709
+    },
+    {
+      "threshold": 0.3,
+      "precision": 0.674978,
+      "recall": 0.378929,
+      "f1": 0.485373,
+      "total_cost": 383065.0,
+      "normalized_cost": 0.627153
+    },
+    {
+      "threshold": 0.325,
+      "precision": 0.692058,
+      "recall": 0.365914,
+      "f1": 0.478715,
+      "total_cost": 390615.0,
+      "normalized_cost": 0.639514
+    },
+    {
+      "threshold": 0.35,
+      "precision": 0.713583,
+      "recall": 0.35609,
+      "f1": 0.475098,
+      "total_cost": 396210.0,
+      "normalized_cost": 0.648674
+    },
+    {
+      "threshold": 0.375,
+      "precision": 0.729603,
+      "recall": 0.342583,
+      "f1": 0.466243,
+      "total_cost": 404135.0,
+      "normalized_cost": 0.661649
+    },
+    {
+      "threshold": 0.4,
+      "precision": 0.74903,
+      "recall": 0.332024,
+      "f1": 0.460099,
+      "total_cost": 410265.0,
+      "normalized_cost": 0.671685
+    },
+    {
+      "threshold": 0.425,
+      "precision": 0.760116,
+      "recall": 0.322937,
+      "f1": 0.453292,
+      "total_cost": 415625.0,
+      "normalized_cost": 0.68046
+    },
+    {
+      "threshold": 0.45,
+      "precision": 0.769602,
+      "recall": 0.31336,
+      "f1": 0.445375,
+      "total_cost": 421310.0,
+      "normalized_cost": 0.689768
+    },
+    {
+      "threshold": 0.475,
+      "precision": 0.784722,
+      "recall": 0.305255,
+      "f1": 0.439533,
+      "total_cost": 426055.0,
+      "normalized_cost": 0.697536
+    },
+    {
+      "threshold": 0.5,
+      "precision": 0.801451,
+      "recall": 0.298379,
+      "f1": 0.43486,
+      "total_cost": 430055.0,
+      "normalized_cost": 0.704085
+    },
+    {
+      "threshold": 0.525,
+      "precision": 0.80756,
+      "recall": 0.288556,
+      "f1": 0.425185,
+      "total_cost": 435950.0,
+      "normalized_cost": 0.713736
+    },
+    {
+      "threshold": 0.55,
+      "precision": 0.812766,
+      "recall": 0.281434,
+      "f1": 0.418096,
+      "total_cost": 440220.0,
+      "normalized_cost": 0.720727
+    },
+    {
+      "threshold": 0.575,
+      "precision": 0.81616,
+      "recall": 0.270383,
+      "f1": 0.406198,
+      "total_cost": 446890.0,
+      "normalized_cost": 0.731647
+    },
+    {
+      "threshold": 0.6,
+      "precision": 0.833202,
+      "recall": 0.258841,
+      "f1": 0.394978,
+      "total_cost": 453755.0,
+      "normalized_cost": 0.742886
+    },
+    {
+      "threshold": 0.625,
+      "precision": 0.840759,
+      "recall": 0.250246,
+      "f1": 0.385693,
+      "total_cost": 458915.0,
+      "normalized_cost": 0.751334
+    },
+    {
+      "threshold": 0.65,
+      "precision": 0.846352,
+      "recall": 0.242141,
+      "f1": 0.376551,
+      "total_cost": 463795.0,
+      "normalized_cost": 0.759324
+    },
+    {
+      "threshold": 0.675,
+      "precision": 0.851485,
+      "recall": 0.232318,
+      "f1": 0.36504,
+      "total_cost": 469725.0,
+      "normalized_cost": 0.769032
+    },
+    {
+      "threshold": 0.7,
+      "precision": 0.857681,
+      "recall": 0.223477,
+      "f1": 0.354568,
+      "total_cost": 475055.0,
+      "normalized_cost": 0.777759
+    },
+    {
+      "threshold": 0.725,
+      "precision": 0.857858,
+      "recall": 0.210462,
+      "f1": 0.338,
+      "total_cost": 482960.0,
+      "normalized_cost": 0.790701
+    },
+    {
+      "threshold": 0.75,
+      "precision": 0.864583,
+      "recall": 0.203831,
+      "f1": 0.329889,
+      "total_cost": 486950.0,
+      "normalized_cost": 0.797233
+    },
+    {
+      "threshold": 0.775,
+      "precision": 0.868132,
+      "recall": 0.194008,
+      "f1": 0.317142,
+      "total_cost": 492900.0,
+      "normalized_cost": 0.806974
+    },
+    {
+      "threshold": 0.8,
+      "precision": 0.867052,
+      "recall": 0.184185,
+      "f1": 0.303828,
+      "total_cost": 498875.0,
+      "normalized_cost": 0.816757
+    },
+    {
+      "threshold": 0.825,
+      "precision": 0.867738,
+      "recall": 0.172397,
+      "f1": 0.287646,
+      "total_cost": 506035.0,
+      "normalized_cost": 0.828479
+    },
+    {
+      "threshold": 0.85,
+      "precision": 0.865772,
+      "recall": 0.158399,
+      "f1": 0.267802,
+      "total_cost": 514550.0,
+      "normalized_cost": 0.84242
+    },
+    {
+      "threshold": 0.875,
+      "precision": 0.865762,
+      "recall": 0.140963,
+      "f1": 0.24245,
+      "total_cost": 525145.0,
+      "normalized_cost": 0.859766
+    },
+    {
+      "threshold": 0.9,
+      "precision": 0.859712,
+      "recall": 0.117387,
+      "f1": 0.206569,
+      "total_cost": 539490.0,
+      "normalized_cost": 0.883251
+    }
+  ]
+}
