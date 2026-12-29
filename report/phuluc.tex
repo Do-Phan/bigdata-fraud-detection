@@ -771,7 +771,12 @@ BigData/
 \end{lstlisting}
 
 \section{QUY TRÌNH TÁI LẬP THỰC NGHIỆM TỪ ĐẦU}
-Toàn bộ mã nguồn, notebook Colab, kịch bản R, cấu hình triển khai cloud và nguồn LaTeX của bài tiểu luận được công bố công khai tại kho lưu trữ GitHub: \url{https://github.com/Do-Phan/bigdata-fraud-detection}. Các bước tái lập thực nghiệm tuần tự như sau:
+Toàn bộ mã nguồn, notebook Colab, kịch bản R, cấu hình triển khai cloud và nguồn LaTeX của bài tiểu luận được công bố công khai tại kho lưu trữ GitHub: \url{https://github.com/Do-Phan/bigdata-fraud-detection}. Hệ thống Prototype đã triển khai trực tuyến trên nền tảng đám mây miễn phí phục vụ trải nghiệm trực tiếp:
+\begin{itemize}
+  \item \textbf{Demo Dashboard (Streamlit Community Cloud):} \url{https://bigdata-fraud-detection-eab3zxntnobu42ic5rgyyy.streamlit.app/}
+  \item \textbf{Live REST API \& Swagger Docs (Render):} \url{https://bigdata-fraud-detection.onrender.com} (gồm \path{/docs} và \path{/health})
+\end{itemize}
+Các bước tái lập thực nghiệm cục bộ và trên đám mây tuần tự như sau:
 \begin{enumerate}
   \item Cấu hình tệp \texttt{.env} với chuỗi kết nối MongoDB Atlas (đảm bảo đã mở quyền truy cập mạng \texttt{0.0.0.0/0} cho Google Colab).
   \item Chạy \path{scripts/prepare_dataset.py} và \path{scripts/ingest_mongodb.py} để nạp 590.540 giao dịch vào \texttt{raw\_transactions}, kèm \path{scripts/eda_full_dataset.py} để xuất từ điển 48 trường lõi (47 thuộc tính) và 3 biểu đồ EDA.

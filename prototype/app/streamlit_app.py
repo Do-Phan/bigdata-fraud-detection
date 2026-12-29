@@ -1,4 +1,4 @@
-"""Giao diện Streamlit Pro 5-Tab cho Hệ thống Phát hiện Gian lận & Làm sạch Dữ liệu Big Data."""
+"""Giao diện Streamlit 5-Tab cho Hệ thống Phát hiện Gian lận & Làm sạch Dữ liệu Big Data."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ load_dotenv()
 
 
 def _get_config(key: str, default: str = "") -> str:
-    """Đọc cấu hình ưu tiên st.secrets (có try/except cho môi trường local), fallback env."""
+    """Đọc cấu hình ưu tiên st.secrets (bọc try/except cho môi trường local), fallback env."""
     try:
         val = st.secrets.get(key)
         if val is not None and str(val).strip():
@@ -36,6 +36,56 @@ def _get_config(key: str, default: str = "") -> str:
 
 API_BASE_URL = _get_config("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 DEFAULT_REVIEW_API_KEY = _get_config("REVIEW_API_KEY", "")
+
+
+# ---------------------------------------------------------------------------
+# Human-readable Vietnamese domain dictionaries
+# ---------------------------------------------------------------------------
+PRODUCT_CD_LABELS: dict[str, str] = {
+    "ALL": "Tất cả nhóm sản phẩm",
+    "W": "W — Hàng hóa bán lẻ (Web/Retail)",
+    "C": "C — Thanh toán trực tuyến không thẻ",
+    "H": "H — Khách sạn / Lưu trú",
+    "R": "R — Dịch vụ số / Giải trí",
+    "S": "S — Dịch vụ đăng ký định kỳ",
+}
+
+REVIEW_STATUS_LABELS: dict[str, str] = {
+    "ALL": "Tất cả trạng thái",
+    "pending": "Chờ kiểm duyệt (pending)",
+    "confirmed_fraud": "Xác nhận gian lận (confirmed_fraud)",
+    "false_positive": "Cảnh báo nhầm (false_positive)",
+    "needs_review": "Cần rà soát thêm (needs_review)",
+}
+
+SORT_FIELD_LABELS: dict[str, str] = {
+    "fraud_score": "Điểm nghi ngờ gian lận (fraud_score)",
+    "TransactionAmt": "Giá trị giao dịch USD (TransactionAmt)",
+    "missing_count": "Số trường khuyết dữ liệu (missing_count)",
+    "TransactionDT": "Mốc thời gian giao dịch (TransactionDT)",
+}
+
+CARD4_LABELS: dict[str, str] = {
+    "visa": "Visa",
+    "mastercard": "Mastercard",
+    "discover": "Discover",
+    "american express": "American Express",
+    "missing": "Không có thông tin (NULL)",
+}
+
+CARD6_LABELS: dict[str, str] = {
+    "debit": "Debit (Thẻ ghi nợ)",
+    "credit": "Credit (Thẻ tín dụng)",
+    "debit or credit": "Debit hoặc Credit",
+    "charge card": "Charge Card (Thẻ thanh toán)",
+    "missing": "Không có thông tin (NULL)",
+}
+
+DEVICE_TYPE_LABELS: dict[str, str] = {
+    "desktop": "Máy tính (Desktop)",
+    "mobile": "Di động (Mobile)",
+    "missing": "Không có thông tin (NULL)",
+}
 
 GALLERY_GROUPS: dict[str, list[tuple[str, str]]] = {
     "EDA 590.540 GD": [
@@ -59,7 +109,7 @@ GALLERY_GROUPS: dict[str, list[tuple[str, str]]] = {
         ),
         (
             "fig_amt_distribution_repair.png",
-            "Phân phối giá trị giao dịch TransactionAmt sau quy trình Data Repair (kiểm định Mann–Whitney U).",
+            "Phân phối giá trị giao dịch TransactionAmt trước và sau quy trình Data Repair (kiểm định Mann–Whitney U).",
         ),
         (
             "fig_spearman_heatmap.png",
@@ -95,17 +145,23 @@ GALLERY_GROUPS: dict[str, list[tuple[str, str]]] = {
 }
 
 FLAG_LABELS: dict[str, tuple[str, str]] = {
-    "fix_invalid_amt": ("Sửa TransactionAmt ≤ 0", "#DC2626"),
-    "fix_negative_delta": ("Sửa độ lệch thời gian D* âm", "#DC2626"),
-    "clip_amt": ("Cắt biên P99.9 TransactionAmt", "#D97706"),
-    "norm_os": ("Chuẩn hóa họ OS (id_30)", "#2563EB"),
-    "norm_browser": ("Chuẩn hóa trình duyệt (id_31)", "#2563EB"),
-    "group_impute": ("Điền khuyết trung vị theo nhóm", "#0D9488"),
+    "fix_invalid_amt": ("Bước M2: Sửa TransactionAmt <= 0 về trung vị nhóm", "#B91C1C"),
+    "fix_negative_delta": ("Bước M2: Sửa độ lệch thời gian D* âm về 0", "#B91C1C"),
+    "clip_amt": ("Bước M2: Cắt biên P99.9 cho giá trị giao dịch ngoại lệ", "#B45309"),
+    "norm_os": ("Bước M1: Gom họ hệ điều hành từ id_30", "#1E40AF"),
+    "norm_browser": ("Bước M1: Gom họ trình duyệt từ id_31", "#1E40AF"),
+    "group_impute": ("Bước M3: Điền khuyết trung vị theo nhóm (ProductCD, card4)", "#0F766E"),
 }
 
 SANDBOX_PRESETS: dict[str, dict[str, Any]] = {
     "dirty_neg": {
-        "label": "Giao dịch bẩn âm tiền & D15 âm",
+        "button_label": "Kịch bản 1: Tiền âm & D15 âm",
+        "title": "Kịch bản 1 — Giao dịch bẩn chứa giá trị âm & thiếu địa lý",
+        "summary": (
+            "Bơm giá trị âm (-120,50 USD), D15 âm (-5 ngày), khuyết 3 trường ngân hàng/địa lý "
+            "(card2, addr1, dist1) và bí danh googlemail.com để kiểm chứng đồng thời bước M1 (chuẩn hóa chuỗi), "
+            "M2 (sửa miền giá trị âm) và M3 (điền khuyết trung vị nhóm)."
+        ),
         "ProductCD": "W",
         "TransactionAmt": -120.5,
         "card4": "visa",
@@ -120,7 +176,13 @@ SANDBOX_PRESETS: dict[str, dict[str, Any]] = {
         "id_31": "chrome 63.0",
     },
     "outlier_amt": {
-        "label": "Giao dịch ngoại lệ Amt=25.000 thiếu địa chỉ",
+        "button_label": "Kịch bản 2: Ngoại lệ 25.000 USD & thiếu địa chỉ",
+        "title": "Kịch bản 2 — Giá trị ngoại lệ cực lớn & khuyết thông tin thiết bị",
+        "summary": (
+            "Bơm TransactionAmt = 25.000 USD vượt ngưỡng phân vị P99.9 của nhóm W, đồng thời để trống "
+            "địa chỉ thanh toán (addr1), khoảng cách (dist1) và toàn bộ định danh thiết bị/OS/trình duyệt "
+            "để kiểm chứng cắt biên P99.9 (clip_amt) và điền khuyết có điều kiện."
+        ),
         "ProductCD": "W",
         "TransactionAmt": 25000.0,
         "card4": "mastercard",
@@ -135,7 +197,13 @@ SANDBOX_PRESETS: dict[str, dict[str, Any]] = {
         "id_31": "",
     },
     "mobile_c": {
-        "label": "Giao dịch Mobile Android Chrome nhóm C",
+        "button_label": "Kịch bản 3: Mobile Android Chrome nhóm C",
+        "title": "Kịch bản 3 — Thanh toán trực tuyến nhóm C trên thiết bị di động",
+        "summary": (
+            "Mô phỏng giao dịch nhóm sản phẩm C (tỷ lệ gian lận nền cao nhất 11,52%) từ thiết bị Mobile "
+            "Android 7.0 / Chrome 62 for Android, D15 = 0 (giao dịch dồn dập) và khuyết addr1/dist1 "
+            "để quan sát chuẩn hóa chuỗi thiết bị (norm_os, norm_browser) và điểm rủi ro cao."
+        ),
         "ProductCD": "C",
         "TransactionAmt": 185.0,
         "card4": "visa",
@@ -152,105 +220,358 @@ SANDBOX_PRESETS: dict[str, dict[str, Any]] = {
 }
 
 st.set_page_config(
-    page_title="Big Data Fraud Detection & Data Repair",
-    page_icon="🛡️",
+    page_title="Hệ thống Giám sát Gian lận & Data Repair",
+    page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 CUSTOM_CSS = """
 <style>
+:root {
+    --bg-canvas: #F1F5F9;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F8FAFC;
+    --border-card: #CBD5E1;
+    --border-input: #94A3B8;
+    --ink-primary: #0F172A;
+    --ink-secondary: #475569;
+    --accent-navy: #1E3A8A;
+    --accent-navy-hover: #1E40AF;
+    --danger-ink: #B91C1C;
+    --danger-bg: #FEE2E2;
+    --danger-border: #FCA5A5;
+    --warn-ink: #92400E;
+    --warn-bg: #FEF3C7;
+    --warn-border: #FCD34D;
+    --ok-ink: #065F46;
+    --ok-bg: #D1FAE5;
+    --ok-border: #6EE7B7;
+    --radius-card: 10px;
+    --radius-ctrl: 8px;
+}
+
+.stApp {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+}
 .block-container {
     padding-top: 3.0rem;
     padding-bottom: 2.5rem;
+    max-width: 1400px;
 }
-.hero-banner {
-    background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 62%, #1D4ED8 100%);
+
+/* Sidebar */
+section[data-testid="stSidebar"] {
+    background-color: var(--bg-surface);
+    border-right: 1px solid var(--border-card);
+}
+section[data-testid="stSidebar"] .block-container {
+    padding-top: 1.5rem;
+}
+
+/* Editorial Top Header (flat authoritative slate, zero flashy gradients) */
+.ops-header {
+    background-color: #0F172A;
+    border: 1px solid #1E293B;
+    border-radius: var(--radius-card);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
     color: #F8FAFC;
-    padding: 1.35rem 1.65rem;
-    border-radius: 14px;
-    margin-bottom: 1.1rem;
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
 }
-.hero-title {
-    font-size: 1.55rem;
+.ops-kicker {
+    font-size: 0.72rem;
     font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #93C5FD;
+    margin-bottom: 0.35rem;
+}
+.ops-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #FFFFFF;
     margin: 0;
     letter-spacing: -0.015em;
 }
-.hero-sub {
-    font-size: 0.92rem;
+.ops-sub {
+    font-size: 0.9rem;
     color: #CBD5E1;
-    margin: 0.35rem 0 0 0;
+    margin: 0.35rem 0 0.85rem 0;
 }
-.kpi-card {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-top: 4px solid var(--accent, #1D4ED8);
-    border-radius: 12px;
-    padding: 1rem 1.15rem;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+.ops-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
-.kpi-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.09);
-}
-.kpi-label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #475569;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 0.35rem;
-}
-.kpi-value {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: #0F172A;
-    line-height: 1.15;
-}
-.kpi-sub {
-    font-size: 0.82rem;
-    color: #64748B;
-    margin-top: 0.3rem;
-}
-.badge {
-    display: inline-block;
-    padding: 0.2rem 0.62rem;
-    border-radius: 999px;
+.ops-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    background-color: #1E293B;
+    border: 1px solid #334155;
+    color: #E2E8F0;
     font-size: 0.78rem;
     font-weight: 600;
-    margin: 0.15rem 0.28rem 0.15rem 0;
-    line-height: 1.35;
 }
-.badge-high { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; }
-.badge-medium { background: #FEF3C7; color: #B45309; border: 1px solid #FCD34D; }
-.badge-low { background: #D1FAE5; color: #047857; border: 1px solid #6EE7B7; }
+
+/* Section kickers & subsection headers */
+.section-kicker {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--accent-navy);
+    margin: 0.25rem 0 0.2rem 0;
+}
+.section-heading {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin: 0 0 0.25rem 0;
+}
+.section-desc {
+    font-size: 0.88rem;
+    color: var(--ink-secondary);
+    margin: 0 0 0.85rem 0;
+}
+.form-group-header {
+    border-bottom: 1px solid #E2E8F0;
+    padding-bottom: 0.4rem;
+    margin: 0.75rem 0 0.65rem 0;
+}
+.form-group-header:first-child {
+    margin-top: 0;
+}
+.form-group-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin: 0;
+}
+.form-group-hint {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+    margin: 0.15rem 0 0 0;
+}
+
+/* Scenario summary callout */
+.scenario-banner {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-left: 4px solid var(--accent-navy);
+    border-radius: var(--radius-card);
+    padding: 0.85rem 1rem;
+    margin: 0.5rem 0 0.85rem 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.scenario-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--accent-navy);
+    margin: 0 0 0.2rem 0;
+}
+.scenario-body {
+    font-size: 0.85rem;
+    color: var(--ink-primary);
+    line-height: 1.45;
+    margin: 0;
+}
+
+/* Elevated surfaces (Forms & bordered containers) */
+div[data-testid="stForm"],
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card) !important;
+    border-radius: var(--radius-card) !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+div[data-testid="stForm"] {
+    padding: 1.25rem 1.25rem 1rem 1.25rem;
+}
+
+/* High-contrast input fields */
+div[data-baseweb="input"] > div,
+div[data-baseweb="base-input"],
+div[data-baseweb="select"] > div,
+div[data-baseweb="textarea"] > div,
+textarea {
+    background-color: #FFFFFF !important;
+    border: 1px solid var(--border-input) !important;
+    border-radius: var(--radius-ctrl) !important;
+    color: var(--ink-primary) !important;
+}
+div[data-baseweb="input"] > div:focus-within,
+div[data-baseweb="select"] > div:focus-within,
+div[data-baseweb="textarea"] > div:focus-within {
+    border-color: var(--accent-navy-hover) !important;
+    box-shadow: 0 0 0 2px rgba(30, 64, 175, 0.18) !important;
+}
+div[data-testid="stWidgetLabel"] label,
+div[data-testid="stWidgetLabel"] p {
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+    color: var(--ink-primary) !important;
+}
+
+/* Crisp buttons */
+button[kind="secondary"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid var(--border-card) !important;
+    border-radius: var(--radius-ctrl) !important;
+    color: var(--ink-primary) !important;
+    font-weight: 600 !important;
+    transition: border-color 0.2s ease-out, background-color 0.2s ease-out;
+}
+button[kind="secondary"]:hover {
+    background-color: #F8FAFC !important;
+    border-color: var(--accent-navy) !important;
+    color: var(--accent-navy) !important;
+}
+button[kind="primary"] {
+    background-color: var(--accent-navy) !important;
+    border: 1px solid var(--accent-navy) !important;
+    border-radius: var(--radius-ctrl) !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    transition: background-color 0.2s ease-out;
+}
+button[kind="primary"]:hover {
+    background-color: var(--accent-navy-hover) !important;
+    border-color: var(--accent-navy-hover) !important;
+}
+
+/* Tab bar hierarchy */
+div[data-testid="stTabs"] [role="tablist"] {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-card);
+    padding: 0.25rem 0.5rem;
+    gap: 0.25rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+div[data-testid="stTabs"] button[role="tab"] {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    padding: 0.5rem 0.85rem;
+    border-radius: 6px;
+}
+div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    color: var(--accent-navy);
+    background-color: #EFF6FF;
+}
+
+/* KPI cards */
+.kpi-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-top: 3px solid var(--accent, #1E3A8A);
+    border-radius: var(--radius-card);
+    padding: 0.95rem 1.1rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    margin-bottom: 0.5rem;
+    transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+.kpi-card:hover {
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.09);
+}
+.kpi-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.3rem;
+}
+.kpi-value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+.kpi-sub {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+    margin-top: 0.3rem;
+}
+
+/* Badges & status pills */
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin: 0.15rem 0.25rem 0.15rem 0;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+}
+.badge-high { background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-border); }
+.badge-medium { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-border); }
+.badge-low { background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-border); }
 .badge-neutral { background: #E2E8F0; color: #334155; border: 1px solid #CBD5E1; }
-.badge-flag { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+.badge-flag { background: #EFF6FF; color: #1E3A8A; border: 1px solid #BFDBFE; }
+
 .status-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
     padding: 0.35rem 0.75rem;
-    border-radius: 999px;
-    font-size: 0.82rem;
-    font-weight: 600;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
     margin-bottom: 0.6rem;
 }
-.status-ok { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+.status-ok { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
 .status-err { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
-.decision-card {
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-left: 4px solid var(--accent, #1D4ED8);
-    border-radius: 10px;
-    padding: 0.85rem 1rem;
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
 }
+.dot-ok { background-color: #059669; }
+.dot-err { background-color: #DC2626; }
+
+.decision-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-left: 4px solid var(--accent, #1E3A8A);
+    border-radius: var(--radius-card);
+    padding: 0.85rem 1rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.verdict-pill {
+    display: inline-block;
+    padding: 0.22rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    margin: 0.3rem 0;
+}
+.verdict-flag { background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-border); }
+.verdict-allow { background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-border); }
+
+.badge-panel {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-card);
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0 0.9rem 0;
+    line-height: 1.85;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .kpi-card { transition: none; }
-    .kpi-card:hover { transform: none; }
+    .kpi-card, button[kind="secondary"], button[kind="primary"] {
+        transition: none !important;
+    }
 }
 </style>
 """
@@ -258,7 +579,7 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
-# API helpers (cached reads + resilient timeouts)
+# API helpers (cached reads + resilient 45s timeouts)
 # ---------------------------------------------------------------------------
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_health(api_base: str) -> dict[str, Any]:
@@ -346,7 +667,27 @@ def fetch_transaction_compare(api_base: str, tx_id: int) -> tuple[dict[str, Any]
 # ---------------------------------------------------------------------------
 # UI rendering helpers
 # ---------------------------------------------------------------------------
-def render_kpi_card(label: str, value: str, sub: str = "", accent: str = "#1D4ED8") -> str:
+def render_section_header(kicker: str, title: str, desc: str = "") -> None:
+    desc_html = f'<p class="section-desc">{html.escape(desc)}</p>' if desc else ""
+    st.markdown(
+        f'<div class="section-kicker">{html.escape(kicker)}</div>'
+        f'<h3 class="section-heading">{html.escape(title)}</h3>'
+        f"{desc_html}",
+        unsafe_allow_html=True,
+    )
+
+
+def render_form_group_header(title: str, hint: str) -> None:
+    st.markdown(
+        f'<div class="form-group-header">'
+        f'<p class="form-group-title">{html.escape(title)}</p>'
+        f'<p class="form-group-hint">{html.escape(hint)}</p>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_kpi_card(label: str, value: str, sub: str = "", accent: str = "#1E3A8A") -> str:
     return (
         f'<div class="kpi-card" style="--accent: {html.escape(accent)};">'
         f'<div class="kpi-label">{html.escape(label)}</div>'
@@ -364,9 +705,9 @@ def risk_badge_html(level: str | None) -> str:
         "low": "badge-low",
     }.get(lv, "badge-neutral")
     label_vi = {
-        "high": "HIGH RISK",
-        "medium": "MEDIUM RISK",
-        "low": "LOW RISK",
+        "high": "RỦI RO CAO (HIGH)",
+        "medium": "RỦI RO TRUNG BÌNH (MEDIUM)",
+        "low": "RỦI RO THẤP (LOW)",
     }.get(lv, lv.upper())
     return f'<span class="badge {cls}">{html.escape(label_vi)}</span>'
 
@@ -379,7 +720,8 @@ def status_badge_html(status: str | None) -> str:
         "false_positive": "badge-low",
         "pending": "badge-neutral",
     }.get(st_val, "badge-neutral")
-    return f'<span class="badge {cls}">{html.escape(st_val)}</span>'
+    label = REVIEW_STATUS_LABELS.get(st_val, st_val)
+    return f'<span class="badge {cls}">{html.escape(label)}</span>'
 
 
 def flags_badges_html(flags: list[str] | None) -> str:
@@ -387,7 +729,7 @@ def flags_badges_html(flags: list[str] | None) -> str:
         return '<span class="badge badge-neutral">Không kích hoạt cờ sửa lỗi</span>'
     parts: list[str] = []
     for flag in flags:
-        desc, _ = FLAG_LABELS.get(str(flag), (str(flag), "#1D4ED8"))
+        desc, _ = FLAG_LABELS.get(str(flag), (str(flag), "#1E3A8A"))
         parts.append(
             f'<span class="badge badge-flag" title="{html.escape(desc)}">'
             f"{html.escape(str(flag))}</span>"
@@ -410,6 +752,21 @@ def _parse_optional_float(raw: str) -> float | None:
     if not text:
         return None
     return float(text)
+
+
+def style_diff_dataframe(df_show: pd.DataFrame) -> Any:
+    """Tô nền xanh nhạt #EFF6FF & chữ đậm #1E3A8A cho các dòng đã sửa dữ liệu."""
+    if df_show.empty or "Trạng thái" not in df_show.columns:
+        return df_show
+    try:
+        def _highlight_row(row: pd.Series) -> list[str]:
+            if row.get("Trạng thái") == "Đã sửa":
+                return ["background-color: #EFF6FF; color: #1E3A8A; font-weight: 600"] * len(row)
+            return [""] * len(row)
+
+        return df_show.style.apply(_highlight_row, axis=1)
+    except Exception:
+        return df_show
 
 
 def build_product_charts(df_prod: pd.DataFrame) -> tuple[alt.Chart, alt.Chart]:
@@ -496,12 +853,12 @@ def build_threshold_charts(df_th: pd.DataFrame, selected_t: float) -> tuple[alt.
     base_cost = (
         alt.Chart(df_th)
         .mark_area(
-            line={"color": "#1D4ED8", "strokeWidth": 2.5},
+            line={"color": "#1E3A8A", "strokeWidth": 2.5},
             color=alt.Gradient(
                 gradient="linear",
                 stops=[
-                    alt.GradientStop(color="rgba(29, 78, 216, 0.28)", offset=0),
-                    alt.GradientStop(color="rgba(29, 78, 216, 0.02)", offset=1),
+                    alt.GradientStop(color="rgba(30, 58, 138, 0.24)", offset=0),
+                    alt.GradientStop(color="rgba(30, 58, 138, 0.02)", offset=1),
                 ],
                 x1=1,
                 x2=1,
@@ -523,7 +880,7 @@ def build_threshold_charts(df_th: pd.DataFrame, selected_t: float) -> tuple[alt.
     )
     sel_rule = (
         alt.Chart(rule_df)
-        .mark_rule(color="#DC2626", strokeDash=[5, 4], strokeWidth=2)
+        .mark_rule(color="#B91C1C", strokeDash=[5, 4], strokeWidth=2)
         .encode(x="threshold:Q")
     )
     ref_pts = (
@@ -564,7 +921,7 @@ def build_threshold_charts(df_th: pd.DataFrame, selected_t: float) -> tuple[alt.
                 "Chỉ số:N",
                 scale=alt.Scale(
                     domain=["Precision", "Recall", "F1-Score"],
-                    range=["#1D4ED8", "#DC2626", "#059669"],
+                    range=["#1E3A8A", "#DC2626", "#059669"],
                 ),
                 legend=alt.Legend(orient="top", title=None),
             ),
@@ -641,8 +998,24 @@ def build_diff_dataframe(compare_payload: dict[str, Any]) -> tuple[pd.DataFrame,
 
 
 # ---------------------------------------------------------------------------
-# Session state initialization
+# Session state initialization & callbacks
 # ---------------------------------------------------------------------------
+SANDBOX_FIELD_KEYS = [
+    "ProductCD",
+    "TransactionAmt",
+    "card4",
+    "card6",
+    "card2",
+    "addr1",
+    "dist1",
+    "D15",
+    "DeviceType",
+    "P_emaildomain",
+    "id_30",
+    "id_31",
+]
+
+
 def _init_session_state() -> None:
     defaults: dict[str, Any] = {
         "selected_tx_id": DEFAULT_TX_ID,
@@ -656,6 +1029,7 @@ def _init_session_state() -> None:
         "tx_page_size": 25,
         "tx_page": 0,
         "tx_last_filter_sig": None,
+        "sandbox_active_preset": "dirty_neg",
         "sandbox_result": None,
         "sandbox_autorun_done": False,
     }
@@ -664,20 +1038,7 @@ def _init_session_state() -> None:
             st.session_state[k] = v
 
     preset = SANDBOX_PRESETS["dirty_neg"]
-    for field in [
-        "ProductCD",
-        "TransactionAmt",
-        "card4",
-        "card6",
-        "card2",
-        "addr1",
-        "dist1",
-        "D15",
-        "DeviceType",
-        "P_emaildomain",
-        "id_30",
-        "id_31",
-    ]:
+    for field in SANDBOX_FIELD_KEYS:
         key = f"sb_{field}"
         if key not in st.session_state:
             st.session_state[key] = preset[field]
@@ -685,9 +1046,9 @@ def _init_session_state() -> None:
 
 def _apply_sandbox_preset(preset_key: str) -> None:
     preset = SANDBOX_PRESETS[preset_key]
-    for field, val in preset.items():
-        if field != "label":
-            st.session_state[f"sb_{field}"] = val
+    for field in SANDBOX_FIELD_KEYS:
+        st.session_state[f"sb_{field}"] = preset[field]
+    st.session_state["sandbox_active_preset"] = preset_key
     st.session_state["sandbox_trigger_run"] = True
 
 
@@ -712,60 +1073,81 @@ _init_session_state()
 # ---------------------------------------------------------------------------
 # Sidebar — Live API status, cache refresh, optional X-API-Key
 # ---------------------------------------------------------------------------
+api_online = False
+api_db_label = "bigdata_fraud"
+try:
+    health_data = fetch_health(API_BASE_URL)
+    api_online = True
+    api_db_label = str(health_data.get("database", "bigdata_fraud"))
+except Exception:
+    api_online = False
+
 with st.sidebar:
-    st.markdown("### 🛡️ Điều khiển Hệ thống")
-    try:
-        health_data = fetch_health(API_BASE_URL)
-        db_name = html.escape(str(health_data.get("database", "bigdata_fraud")))
+    st.markdown('<div class="section-kicker">TRẠNG THÁI KẾT NỐI</div>', unsafe_allow_html=True)
+    if api_online:
         st.markdown(
-            f'<div class="status-pill status-ok">● API Online · {db_name}</div>',
+            f'<div class="status-pill status-ok">'
+            f'<span class="status-dot dot-ok"></span>API Trực tuyến · {html.escape(api_db_label)}'
+            f"</div>",
             unsafe_allow_html=True,
         )
-    except Exception:
+    else:
         st.markdown(
-            '<div class="status-pill status-err">● API Offline / Cold Start</div>',
+            '<div class="status-pill status-err">'
+            '<span class="status-dot dot-err"></span>API Ngoại tuyến / Đang khởi động'
+            "</div>",
             unsafe_allow_html=True,
         )
         st.caption(f"Endpoint: `{API_BASE_URL}` (timeout {HTTP_TIMEOUT}s)")
 
-    if st.button("🔄 Làm mới dữ liệu", width="stretch", type="primary"):
+    if st.button("Làm mới dữ liệu", width="stretch", type="primary"):
         st.cache_data.clear()
         st.rerun()
 
     st.divider()
-    st.markdown("#### 🔐 Xác thực Kiểm duyệt (Tùy chọn)")
+    st.markdown('<div class="section-kicker">XÁC THỰC KIỂM DUYỆT (TÙY CHỌN)</div>', unsafe_allow_html=True)
     user_api_key = st.text_input(
-        "X-API-Key cho thao tác PATCH /review",
+        "Khóa X-API-Key cho thao tác cập nhật",
         value="",
         type="password",
-        placeholder="Để trống nếu không yêu cầu khóa",
-        help="Nếu backend bật biến môi trường REVIEW_API_KEY, nhập khóa tại đây để gửi header X-API-Key.",
+        placeholder="Bỏ trống nếu API không bật khóa",
+        help="Nếu máy chủ FastAPI bật biến môi trường REVIEW_API_KEY, nhập khóa tại đây để gửi kèm header X-API-Key khi lưu kết quả kiểm duyệt.",
     )
     effective_api_key = user_api_key.strip() or DEFAULT_REVIEW_API_KEY
     if DEFAULT_REVIEW_API_KEY and not user_api_key.strip():
         st.caption("Đã nạp sẵn khóa kiểm duyệt từ cấu hình môi trường.")
 
     st.divider()
-    st.markdown("#### 📊 Thông tin Đề tài")
+    st.markdown('<div class="section-kicker">THÔNG SỐ ĐỀ TÀI</div>', unsafe_allow_html=True)
     st.caption(
         "**HUFLIT · IT252BIDA_10_2026**\n\n"
-        "- Tập dữ liệu: **590.540** giao dịch (IEEE-CIS)\n"
-        "- Dữ liệu Atlas: **30.000** bản ghi rủi ro cao\n"
+        "- Tập dữ liệu gốc: **590.540** giao dịch (IEEE-CIS)\n"
+        "- Mẫu giám sát Atlas: **30.000** bản ghi\n"
         "- Mô hình tốt nhất: **LightGBM M5** (PR-AUC **0,4844**)\n"
-        "- Ngưỡng tối ưu chi phí: **0,05** (giảm **43,02%** chi phí)"
+        "- Ngưỡng tối ưu chi phí: **0,050** (tiết kiệm **43,02%**)"
     )
 
 
 # ---------------------------------------------------------------------------
-# Hero Header & 5 Main Tabs
+# Editorial Header & 5 Main Tabs
 # ---------------------------------------------------------------------------
+header_status_dot = "dot-ok" if api_online else "dot-err"
+header_status_txt = f"API Trực tuyến ({api_db_label})" if api_online else "API Đang kết nối"
+
 st.markdown(
-    """
-    <div class="hero-banner">
-        <p class="hero-title">Hệ thống Phát hiện Gian lận &amp; Làm sạch Dữ liệu Giao dịch (Big Data)</p>
-        <p class="hero-sub">
-            PySpark 5-Step Data Repair · MongoDB Atlas · FastAPI REST Backend · Live Cost-Threshold &amp; Sandbox Simulator
+    f"""
+    <div class="ops-header">
+        <div class="ops-kicker">HỆ THỐNG GIÁM SÁT RỦI RO &amp; LÀM SẠCH DỮ LIỆU GIAO DỊCH · HUFLIT IT252BIDA</div>
+        <h1 class="ops-title">Phát hiện Gian lận Tài chính &amp; Automated Data Repair (Big Data)</h1>
+        <p class="ops-sub">
+            Quy trình PySpark 5 bước (M1–M5) · Lưu trữ MongoDB Atlas · FastAPI REST v2.0 · Mô phỏng ngưỡng chi phí thực nghiệm
         </p>
+        <div class="ops-meta-row">
+            <span class="ops-meta-pill"><span class="status-dot {header_status_dot}"></span>{html.escape(header_status_txt)}</span>
+            <span class="ops-meta-pill">590.540 GD IEEE-CIS</span>
+            <span class="ops-meta-pill">30.000 Mẫu giám sát Atlas</span>
+            <span class="ops-meta-pill">LightGBM M5 · PR-AUC 0,4844</span>
+        </div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -781,9 +1163,14 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 
 
 # ===========================================================================
-# TAB 1: Tổng quan & Thư viện Biểu đồ
+# TAB 1: Tổng quan & Biểu đồ
 # ===========================================================================
 with tab1:
+    render_section_header(
+        "CHỈ SỐ GIÁM SÁT THỜI GIAN THỰC",
+        "Tổng quan Tập giao dịch trên MongoDB Atlas",
+        "Dữ liệu tổng hợp trực tiếp từ collection repaired_transactions và review_audit_logs thông qua FastAPI.",
+    )
     try:
         stats = fetch_overview(API_BASE_URL)
         total_tx = int(stats.get("total_transactions", 0))
@@ -798,40 +1185,51 @@ with tab1:
 
         k1, k2, k3, k4 = st.columns(4)
         k1.markdown(
-            render_kpi_card("Tổng giao dịch (Atlas)", f"{total_tx:,}", f"Điểm rủi ro TB: {avg_score:.4f}", "#1D4ED8"),
+            render_kpi_card("Tổng giao dịch (Atlas)", f"{total_tx:,}", f"Điểm rủi ro trung bình: {avg_score:.4f}", "#1E3A8A"),
             unsafe_allow_html=True,
         )
         k2.markdown(
-            render_kpi_card("Bản ghi đã Repair", f"{repaired_tx:,}", f"{rep_pct:.1f}% có cờ làm sạch", "#0D9488"),
+            render_kpi_card("Bản ghi đã Repair", f"{repaired_tx:,}", f"{rep_pct:.1f}% có cờ làm sạch dữ liệu", "#0F766E"),
             unsafe_allow_html=True,
         )
         k3.markdown(
-            render_kpi_card("Rủi ro cao (High)", f"{high_risk:,}", f"{hr_pct:.1f}% · Med {med_risk:,} · Low {low_risk:,}", "#DC2626"),
+            render_kpi_card("Rủi ro cao (High)", f"{high_risk:,}", f"{hr_pct:.1f}% · Med {med_risk:,} · Low {low_risk:,}", "#B91C1C"),
             unsafe_allow_html=True,
         )
         k4.markdown(
-            render_kpi_card("Đã kiểm duyệt", f"{reviewed:,}", "Ghi nhận trên review_audit_logs", "#D97706"),
+            render_kpi_card("Đã kiểm duyệt", f"{reviewed:,}", "Ghi nhận trên review_audit_logs", "#B45309"),
             unsafe_allow_html=True,
         )
     except Exception as exc:
         st.warning(f"Chưa tải được chỉ số tổng quan từ FastAPI ({API_BASE_URL}): {exc}")
 
-    st.markdown("#### Biểu đồ tương tác theo Nhóm sản phẩm (ProductCD)")
+    st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
+    render_section_header(
+        "PHÂN BỐ THEO NHÓM SẢN PHẨM",
+        "Biểu đồ tương tác Sản lượng & Mức độ Rủi ro theo ProductCD",
+        "Di chuột lên từng cột để xem tổng giao dịch, số giao dịch rủi ro cao, điểm gian lận trung bình và số trường khuyết.",
+    )
     try:
         prod_items = fetch_by_product(API_BASE_URL)
         if prod_items:
             df_prod = pd.DataFrame(prod_items)
             c_vol, c_score = build_product_charts(df_prod)
             col_l, col_r = st.columns(2)
-            col_l.altair_chart(c_vol, width="stretch")
-            col_r.altair_chart(c_score, width="stretch")
+            with col_l.container(border=True):
+                st.altair_chart(c_vol, width="stretch")
+            with col_r.container(border=True):
+                st.altair_chart(c_score, width="stretch")
         else:
             st.info("Chưa có dữ liệu thống kê theo ProductCD.")
     except Exception as exc:
         st.warning(f"Chưa tải được biểu đồ ProductCD từ API: {exc}")
 
     st.divider()
-    st.markdown("#### Thư viện Biểu đồ Thực nghiệm (EDA · Kiểm định R · Ablation M0–M5)")
+    render_section_header(
+        "THƯ VIỆN BIỂU ĐỒ THỰC NGHIỆM",
+        "Kết quả EDA 590.540 giao dịch, Kiểm định thống kê R và Đánh giá 5 Mô hình",
+        "Chọn nhóm biểu đồ bên dưới để xem chi tiết từng giai đoạn nghiên cứu.",
+    )
     sub_eda, sub_r, sub_ml = st.tabs(list(GALLERY_GROUPS.keys()))
 
     for sub_tab, group_name in zip((sub_eda, sub_r, sub_ml), GALLERY_GROUPS.keys()):
@@ -849,57 +1247,70 @@ with tab1:
             else:
                 cols = st.columns(2)
                 for idx, (img_path, caption) in enumerate(items):
-                    cols[idx % 2].image(str(img_path), caption=caption, width="stretch")
+                    with cols[idx % 2].container(border=True):
+                        st.image(str(img_path), caption=caption, width="stretch")
 
 
 # ===========================================================================
-# TAB 2: Tra cứu & Lọc Giao dịch Nghi ngờ
+# TAB 2: Tra cứu Giao dịch
 # ===========================================================================
 with tab2:
-    st.markdown("#### Bộ lọc tra cứu trên MongoDB Atlas (`repaired_transactions`)")
-    f1, f2, f3, f4 = st.columns([1.3, 0.9, 1.1, 1.1])
-    min_risk = f1.slider(
-        "Ngưỡng fraud_score tối thiểu",
-        0.0,
-        1.0,
-        step=0.05,
-        key="tx_min_risk",
+    render_section_header(
+        "TRA CỨU & LỌC DỮ LIỆU ATLAS",
+        "Danh sách Giao dịch Nghi ngờ (repaired_transactions)",
+        "Lọc theo ngưỡng điểm rủi ro, nhóm sản phẩm, trạng thái kiểm duyệt hoặc tìm chính xác theo mã TransactionID.",
     )
-    product_cd = f2.selectbox(
-        "ProductCD",
-        ["ALL", "W", "H", "C", "S", "R"],
-        key="tx_product_cd",
-    )
-    review_status = f3.selectbox(
-        "Trạng thái kiểm duyệt",
-        ["ALL", "pending", "confirmed_fraud", "false_positive", "needs_review"],
-        key="tx_review_status",
-    )
-    tx_id_raw = f4.text_input(
-        "Tìm chính xác TransactionID",
-        key="tx_id_search",
-        placeholder="VD: 3128430",
-    )
+    with st.container(border=True):
+        f1, f2, f3, f4 = st.columns([1.3, 1.15, 1.15, 1.0])
+        min_risk = f1.slider(
+            "Ngưỡng điểm nghi ngờ tối thiểu (fraud_score)",
+            0.0,
+            1.0,
+            step=0.05,
+            key="tx_min_risk",
+            help="Chỉ hiển thị các giao dịch có điểm gian lận lớn hơn hoặc bằng ngưỡng đã chọn.",
+        )
+        product_cd = f2.selectbox(
+            "Nhóm sản phẩm (ProductCD)",
+            ["ALL", "W", "H", "C", "S", "R"],
+            format_func=lambda x: PRODUCT_CD_LABELS.get(x, x),
+            key="tx_product_cd",
+            help="Lọc giao dịch theo loại hình sản phẩm thanh toán.",
+        )
+        review_status = f3.selectbox(
+            "Trạng thái kiểm duyệt",
+            ["ALL", "pending", "confirmed_fraud", "false_positive", "needs_review"],
+            format_func=lambda x: REVIEW_STATUS_LABELS.get(x, x),
+            key="tx_review_status",
+            help="Lọc theo trạng thái xử lý của chuyên viên kiểm duyệt.",
+        )
+        tx_id_raw = f4.text_input(
+            "Tìm chính xác mã TransactionID",
+            key="tx_id_search",
+            placeholder="VD: 3128430",
+            help="Nhập mã giao dịch nguyên dương để tra cứu chính xác (bỏ qua các bộ lọc khác).",
+        )
 
-    s1, s2, s3, s4 = st.columns([1.2, 0.9, 0.9, 1.0])
-    sort_by = s1.selectbox(
-        "Sắp xếp theo",
-        ["fraud_score", "TransactionAmt", "missing_count", "TransactionDT"],
-        key="tx_sort_by",
-    )
-    sort_dir = s2.selectbox(
-        "Thứ tự",
-        ["desc", "asc"],
-        format_func=lambda x: "Giảm dần (DESC)" if x == "desc" else "Tăng dần (ASC)",
-        key="tx_sort_dir",
-    )
-    page_size = s3.selectbox(
-        "Số dòng / trang",
-        [25, 50],
-        key="tx_page_size",
-    )
-    s4.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
-    s4.button("Đặt lại bộ lọc", width="stretch", on_click=_reset_tx_filters)
+        s1, s2, s3, s4 = st.columns([1.35, 0.95, 0.85, 0.95])
+        sort_by = s1.selectbox(
+            "Sắp xếp kết quả theo",
+            ["fraud_score", "TransactionAmt", "missing_count", "TransactionDT"],
+            format_func=lambda x: SORT_FIELD_LABELS.get(x, x),
+            key="tx_sort_by",
+        )
+        sort_dir = s2.selectbox(
+            "Thứ tự sắp xếp",
+            ["desc", "asc"],
+            format_func=lambda x: "Giảm dần (Cao -> Thấp)" if x == "desc" else "Tăng dần (Thấp -> Cao)",
+            key="tx_sort_dir",
+        )
+        page_size = s3.selectbox(
+            "Số dòng mỗi trang",
+            [25, 50],
+            key="tx_page_size",
+        )
+        s4.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
+        s4.button("Đặt lại bộ lọc", width="stretch", on_click=_reset_tx_filters)
 
     tx_id_filter: int | None = None
     tx_id_error = False
@@ -907,7 +1318,7 @@ with tab2:
         if tx_id_raw.strip().isdigit():
             tx_id_filter = int(tx_id_raw.strip())
         else:
-            st.error("TransactionID phải là số nguyên dương (ví dụ: 3128430).")
+            st.error("Mã TransactionID phải là số nguyên dương (ví dụ: 3128430).")
             tx_id_error = True
 
     filter_sig = (min_risk, product_cd, review_status, sort_by, sort_dir, tx_id_filter, page_size)
@@ -936,7 +1347,7 @@ with tab2:
 
             start_row = skip + 1 if items else 0
             end_row = skip + len(items)
-            st.success(
+            st.info(
                 f"Tìm thấy **{total_found:,}** giao dịch phù hợp — "
                 f"Đang hiển thị **{start_row:,}–{end_row:,}** (Trang **{cur_page + 1}/{total_pages}**)."
             )
@@ -960,71 +1371,87 @@ with tab2:
                 ]
                 df_tx = df_tx[ordered_cols]
 
-                st.dataframe(df_tx, width="stretch", hide_index=True)
+                tx_rename_map = {
+                    "TransactionID": "Mã GD",
+                    "ProductCD": "Nhóm SP",
+                    "TransactionAmt": "Giá trị (USD)",
+                    "fraud_score": "Điểm rủi ro",
+                    "risk_level": "Mức rủi ro",
+                    "missing_count": "Trường thiếu",
+                    "repair_flags": "Cờ Data Repair",
+                    "review_status": "Trạng thái duyệt",
+                    "TransactionDT": "Mốc thời gian",
+                    "isFraud": "Nhãn gốc",
+                }
+                with st.container(border=True):
+                    st.dataframe(df_tx.rename(columns=tx_rename_map), width="stretch", hide_index=True)
 
-                # Pagination + Downloads row
                 p_prev, p_info, p_next, d_csv, d_json = st.columns([0.9, 1.1, 0.9, 1.1, 1.1])
-                if p_prev.button("⬅️ Trang trước", disabled=(cur_page <= 0), width="stretch"):
+                if p_prev.button("Trang trước", disabled=(cur_page <= 0), width="stretch"):
                     st.session_state["tx_page"] = max(0, cur_page - 1)
                     st.rerun()
                 p_info.markdown(
-                    f"<div style='text-align:center; padding-top:0.45rem; font-weight:600;'>"
+                    f"<div style='text-align:center; padding-top:0.5rem; font-weight:700; color:#0F172A;'>"
                     f"Trang {cur_page + 1} / {total_pages}</div>",
                     unsafe_allow_html=True,
                 )
-                if p_next.button("Trang sau ➡️", disabled=(cur_page + 1 >= total_pages), width="stretch"):
+                if p_next.button("Trang sau", disabled=(cur_page + 1 >= total_pages), width="stretch"):
                     st.session_state["tx_page"] = min(total_pages - 1, cur_page + 1)
                     st.rerun()
 
                 csv_bytes = df_tx.to_csv(index=False).encode("utf-8-sig")
                 json_bytes = json.dumps(items, ensure_ascii=False, indent=2).encode("utf-8")
                 d_csv.download_button(
-                    "📥 Tải CSV (trang này)",
+                    "Tải CSV (trang này)",
                     data=csv_bytes,
                     file_name=f"fraud_transactions_p{cur_page + 1}.csv",
                     mime="text/csv",
                     width="stretch",
                 )
                 d_json.download_button(
-                    "📥 Tải JSON (trang này)",
+                    "Tải JSON (trang này)",
                     data=json_bytes,
                     file_name=f"fraud_transactions_p{cur_page + 1}.json",
                     mime="application/json",
                     width="stretch",
                 )
 
-                # Quick-select handoff to Tab 3
-                st.divider()
-                st.markdown("##### Chuyển nhanh sang Tab 3 (So sánh Trước/Sau Data Repair & Kiểm duyệt)")
-                tx_options = [int(row["TransactionID"]) for row in items if "TransactionID" in row]
-                tx_labels = {
-                    int(r["TransactionID"]): (
-                        f"#{r['TransactionID']} · {r.get('ProductCD', '?')} · "
-                        f"Amt={_fmt_val(r.get('TransactionAmt'))} · "
-                        f"score={float(r.get('fraud_score', 0)):.4f} ({r.get('risk_level', '?')})"
+                with st.container(border=True):
+                    st.markdown(
+                        '<div class="section-kicker">CHUYỂN NHANH SANG KIỂM DUYỆT</div>'
+                        '<p class="form-group-title" style="margin-bottom:0.5rem;">'
+                        "Chọn giao dịch để mở bảng đối chiếu Trước/Sau Data Repair ở Tab 3</p>",
+                        unsafe_allow_html=True,
                     )
-                    for r in items
-                    if "TransactionID" in r
-                }
-                q1, q2 = st.columns([2.4, 1.0])
-                chosen_id = q1.selectbox(
-                    "Chọn giao dịch từ trang hiện tại",
-                    options=tx_options,
-                    format_func=lambda x: tx_labels.get(x, str(x)),
-                    label_visibility="collapsed",
-                )
-                if q2.button(
-                    "🔍 Nạp vào Tab 3",
-                    type="primary",
-                    width="stretch",
-                    on_click=_select_tx_for_tab3,
-                    args=(chosen_id,),
-                ):
-                    st.toast(f"Đã nạp TransactionID={chosen_id} sang Tab 3!", icon="✅")
-                    st.info(
-                        f"Đã chọn **TransactionID = {chosen_id}**. "
-                        "Chuyển sang **Tab 3 (So sánh Data Repair & Kiểm duyệt)** để xem bảng đối chiếu chi tiết."
+                    tx_options = [int(row["TransactionID"]) for row in items if "TransactionID" in row]
+                    tx_labels = {
+                        int(r["TransactionID"]): (
+                            f"#{r['TransactionID']} · Nhóm {r.get('ProductCD', '?')} · "
+                            f"{_fmt_val(r.get('TransactionAmt'))} USD · "
+                            f"Điểm rủi ro = {float(r.get('fraud_score', 0)):.4f} ({r.get('risk_level', '?')})"
+                        )
+                        for r in items
+                        if "TransactionID" in r
+                    }
+                    q1, q2 = st.columns([2.5, 1.0])
+                    chosen_id = q1.selectbox(
+                        "Chọn giao dịch từ trang hiện tại",
+                        options=tx_options,
+                        format_func=lambda x: tx_labels.get(x, str(x)),
+                        label_visibility="collapsed",
                     )
+                    if q2.button(
+                        "Nạp vào Tab 3",
+                        type="primary",
+                        width="stretch",
+                        on_click=_select_tx_for_tab3,
+                        args=(chosen_id,),
+                    ):
+                        st.toast(f"Đã nạp TransactionID={chosen_id} sang Tab 3.")
+                        st.success(
+                            f"Đã chọn **TransactionID = {chosen_id}**. "
+                            "Chuyển sang **Tab 3 (So sánh Repair & Kiểm duyệt)** để xem đối chiếu chi tiết."
+                        )
             else:
                 st.info("Không có giao dịch nào khớp điều kiện lọc hiện tại.")
         except Exception as exc:
@@ -1032,23 +1459,34 @@ with tab2:
 
 
 # ===========================================================================
-# TAB 3: So sánh Trước/Sau Data Repair & Kiểm duyệt
+# TAB 3: So sánh Repair & Kiểm duyệt
 # ===========================================================================
 with tab3:
-    st.markdown("#### Đối chiếu `raw_transactions` vs `repaired_transactions` & Kiểm duyệt")
-    t3_c1, t3_c2, t3_c3 = st.columns([1.4, 1.0, 1.6])
-    tx_id_input = t3_c1.number_input(
-        "TransactionID cần đối chiếu",
-        min_value=1,
-        step=1,
-        key="tab3_tx_input",
+    render_section_header(
+        "ĐỐI CHIẾU & XỬ LÝ NGOẠI LỆ",
+        "So sánh Trước Repair (raw_transactions) và Sau Repair (repaired_transactions)",
+        "Kiểm tra chi tiết các trường dữ liệu đã được làm sạch theo quy tắc M1–M5 và ghi nhận quyết định kiểm duyệt vào nhật ký bất biến.",
     )
-    t3_c2.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
-    if t3_c2.button("🔎 Tải đối chiếu", type="primary", width="stretch"):
-        st.cache_data.clear()
-    st.session_state["selected_tx_id"] = int(tx_id_input)
+    with st.container(border=True):
+        t3_c1, t3_c2, t3_c3 = st.columns([1.4, 0.9, 1.7])
+        tx_id_input = t3_c1.number_input(
+            "Mã giao dịch cần đối chiếu (TransactionID)",
+            min_value=1,
+            step=1,
+            key="tab3_tx_input",
+            help="Nhập mã giao dịch có trong collection repaired_transactions (mặc định mẫu minh họa #3128430).",
+        )
+        t3_c2.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
+        if t3_c2.button("Tải đối chiếu", type="primary", width="stretch"):
+            st.cache_data.clear()
+        st.session_state["selected_tx_id"] = int(tx_id_input)
 
-    only_changed = t3_c3.checkbox("Chỉ hiển thị các trường đã thay đổi sau Data Repair", value=False)
+        t3_c3.markdown("<div style='height: 1.9rem;'></div>", unsafe_allow_html=True)
+        only_changed = t3_c3.checkbox(
+            "Chỉ hiển thị các trường đã thay đổi sau Data Repair",
+            value=False,
+        )
+
     active_tx_id = int(st.session_state["selected_tx_id"])
 
     compare_data: dict[str, Any] | None = None
@@ -1069,37 +1507,39 @@ with tab3:
         flags = compare_data.get("repair_flags", rep_meta.get("repair_flags")) or []
         is_fraud_gt = compare_data.get("isFraud", rep_meta.get("isFraud"))
         reviewer_prev = compare_data.get("reviewer") or rep_meta.get("reviewer")
+        prod_code = str(rep_meta.get("ProductCD", "N/A"))
+
         gt_badge = (
-            '<span class="badge badge-high">Nhãn gốc: Fraud (1)</span>'
+            '<span class="badge badge-high">Nhãn gốc: Gian lận (1)</span>'
             if is_fraud_gt == 1
             else ('<span class="badge badge-low">Nhãn gốc: Hợp lệ (0)</span>' if is_fraud_gt == 0 else "")
         )
         reviewer_info = (
-            f' &nbsp; <span class="badge badge-neutral">Người duyệt: {html.escape(str(reviewer_prev))}</span>'
+            f' <span class="badge badge-neutral">Người duyệt: {html.escape(str(reviewer_prev))}</span>'
             if reviewer_prev
             else ""
         )
 
         m1, m2, m3, m4 = st.columns(4)
         m1.markdown(
-            render_kpi_card("TransactionID", f"#{active_tx_id}", f"ProductCD: {rep_meta.get('ProductCD', 'N/A')}", "#1D4ED8"),
+            render_kpi_card("Mã giao dịch", f"#{active_tx_id}", PRODUCT_CD_LABELS.get(prod_code, f"ProductCD: {prod_code}"), "#1E3A8A"),
             unsafe_allow_html=True,
         )
         m2.markdown(
-            render_kpi_card("Điểm gian lận (fraud_score)", f"{score_val:.4f}", "Ngưỡng tối ưu 0,05 · Best-F1 0,225", "#DC2626" if score_val >= 0.5 else "#D97706"),
+            render_kpi_card("Điểm rủi ro (fraud_score)", f"{score_val:.4f}", "Ngưỡng tối ưu 0,050 · Best-F1 0,225", "#B91C1C" if score_val >= 0.5 else "#B45309"),
             unsafe_allow_html=True,
         )
         m3.markdown(
-            render_kpi_card("Số trường thiếu (missing)", f"{miss_cnt}", "Đã điền khuyết / chuẩn hóa", "#0D9488"),
+            render_kpi_card("Trường khuyết phát hiện", f"{miss_cnt}", "Đã điền khuyết trung vị theo nhóm", "#0F766E"),
             unsafe_allow_html=True,
         )
         m4.markdown(
-            render_kpi_card("Số cờ Repair kích hoạt", f"{len(flags)}", f"Trạng thái: {rev_status}", "#475569"),
+            render_kpi_card("Cờ Repair kích hoạt", f"{len(flags)}", f"Trạng thái: {rev_status}", "#475569"),
             unsafe_allow_html=True,
         )
 
         st.markdown(
-            f"<div style='margin: 0.75rem 0 0.5rem 0;'>"
+            f'<div class="badge-panel">'
             f"<strong>Mức rủi ro:</strong> {risk_badge_html(risk_lv)} &nbsp; "
             f"<strong>Trạng thái kiểm duyệt:</strong> {status_badge_html(rev_status)} "
             f"{gt_badge}{reviewer_info}<br>"
@@ -1110,45 +1550,62 @@ with tab3:
 
         col_diff, col_form = st.columns([1.95, 1.0])
         with col_diff:
-            st.markdown("##### Bảng so sánh Trước Repair (`raw_transactions`) vs Sau Repair (`repaired_transactions`)")
-            if compare_mode == "compare":
-                df_diff, changed_list = build_diff_dataframe(compare_data)
-                if not df_diff.empty:
-                    if only_changed:
-                        df_show = df_diff[df_diff["_changed"]].drop(columns=["_changed"])
+            with st.container(border=True):
+                st.markdown(
+                    '<div class="section-kicker">BẢNG ĐỐI CHIẾU TRƯỜNG DỮ LIỆU</div>'
+                    '<p class="form-group-title">Trước Repair (raw_transactions) vs Sau Repair (repaired_transactions)</p>',
+                    unsafe_allow_html=True,
+                )
+                if compare_mode == "compare":
+                    df_diff, changed_list = build_diff_dataframe(compare_data)
+                    if not df_diff.empty:
+                        if only_changed:
+                            df_show = df_diff[df_diff["_changed"]].drop(columns=["_changed"])
+                        else:
+                            df_show = df_diff.drop(columns=["_changed"])
+                        st.caption(
+                            f"Tổng số trường đối chiếu: **{len(df_diff)}** · "
+                            f"Số trường đã sửa (tô nền xanh): **{int(df_diff['_changed'].sum())}**"
+                            + (f" — {', '.join(changed_list[:8])}" if changed_list else "")
+                        )
+                        st.dataframe(style_diff_dataframe(df_show), width="stretch", hide_index=True, height=390)
                     else:
-                        df_show = df_diff.drop(columns=["_changed"])
-                    st.caption(
-                        f"Tổng số trường đối chiếu: **{len(df_diff)}** · "
-                        f"Số trường thay đổi: **{int(df_diff['_changed'].sum())}**"
-                        + (f" ({', '.join(changed_list[:8])})" if changed_list else "")
-                    )
-                    st.dataframe(df_show, width="stretch", hide_index=True, height=380)
+                        st.info("Không có chênh lệch trường dữ liệu để hiển thị.")
                 else:
-                    st.info("Không có chênh lệch trường dữ liệu để hiển thị.")
-            else:
-                st.info("Backend hiện chỉ trả về `/transactions/{id}` (chưa có `/compare`). Hiển thị bản ghi đã sửa:")
-                df_single = pd.DataFrame([
-                    {"Trường": k, "Giá trị (Repaired)": _fmt_val(v)}
-                    for k, v in compare_data.items()
-                ])
-                st.dataframe(df_single, width="stretch", hide_index=True, height=380)
+                    st.info("Backend hiện chỉ trả về `/transactions/{id}`. Hiển thị bản ghi đã sửa:")
+                    df_single = pd.DataFrame([
+                        {"Trường dữ liệu": k, "Giá trị sau Repair": _fmt_val(v)}
+                        for k, v in compare_data.items()
+                    ])
+                    st.dataframe(df_single, width="stretch", hide_index=True, height=390)
 
         with col_form:
-            st.markdown("##### Cập nhật Kiểm duyệt & Ghi Nhật ký")
             with st.form("review_submit_form"):
-                new_status = st.selectbox(
-                    "Trạng thái kiểm duyệt mới",
-                    ["confirmed_fraud", "false_positive", "needs_review"],
+                st.markdown(
+                    '<div class="section-kicker">CẬP NHẬT KIỂM DUYỆT</div>'
+                    '<p class="form-group-title" style="margin-bottom:0.65rem;">Ghi nhận quyết định vào review_audit_logs</p>',
+                    unsafe_allow_html=True,
                 )
-                reviewer = st.text_input("Chuyên viên kiểm duyệt", value="analyst_01", max_chars=64)
+                new_status = st.selectbox(
+                    "Quyết định kiểm duyệt mới",
+                    ["confirmed_fraud", "false_positive", "needs_review"],
+                    format_func=lambda x: REVIEW_STATUS_LABELS.get(x, x),
+                    help="Chọn kết luận sau khi đối chiếu dữ liệu gốc và điểm rủi ro.",
+                )
+                reviewer = st.text_input(
+                    "Tên chuyên viên kiểm duyệt",
+                    value="analyst_01",
+                    max_chars=64,
+                    help="Định danh người thực hiện thao tác kiểm duyệt (lưu vào nhật ký kiểm toán).",
+                )
                 note = st.text_area(
-                    "Ghi chú xử lý ngoại lệ",
+                    "Ghi chú nghiệp vụ",
                     value="",
                     max_chars=500,
-                    placeholder="Nhập nhận định nghiệp vụ (ví dụ: Xác nhận giao dịch bất thường theo cờ clip_amt)...",
+                    placeholder="Nhập lý do xác nhận gian lận hoặc cảnh báo nhầm...",
+                    help="Mô tả ngắn căn cứ nghiệp vụ để phục vụ truy vết kiểm toán sau này.",
                 )
-                submitted = st.form_submit_button("💾 Lưu kết quả kiểm duyệt", type="primary", width="stretch")
+                submitted = st.form_submit_button("Lưu kết quả kiểm duyệt", type="primary", width="stretch")
 
             if submitted:
                 headers = {"X-API-Key": effective_api_key} if effective_api_key else {}
@@ -1161,8 +1618,8 @@ with tab3:
                     )
                     if r_patch.status_code == 401:
                         st.error(
-                            "Backend yêu cầu xác thực `X-API-Key` (HTTP 401). "
-                            "Vui lòng nhập `REVIEW_API_KEY` ở thanh bên trái."
+                            "Backend yêu cầu xác thực X-API-Key (HTTP 401). "
+                            "Vui lòng nhập khóa REVIEW_API_KEY ở thanh bên trái."
                         )
                     elif r_patch.status_code in (404, 422):
                         st.error(f"Từ chối cập nhật ({r_patch.status_code}): {r_patch.text}")
@@ -1171,68 +1628,141 @@ with tab3:
                         res = r_patch.json()
                         st.cache_data.clear()
                         st.success(
-                            f"Đã cập nhật `TransactionID={active_tx_id}`: "
-                            f"`{res.get('previous_status')}` → `{res.get('new_status')}` và ghi `review_audit_logs`!"
+                            f"Đã cập nhật TransactionID={active_tx_id}: "
+                            f"{res.get('previous_status')} -> {res.get('new_status')} và ghi vào review_audit_logs."
                         )
                 except Exception as exc:
                     st.error(f"Lỗi gửi kết quả kiểm duyệt: {exc}")
 
 
 # ===========================================================================
-# TAB 4: Mô phỏng Live Data Repair & Tối ưu Chi phí (Sandbox)
+# TAB 4: Sandbox & Tối ưu Chi phí
 # ===========================================================================
 with tab4:
-    st.markdown("#### A. Sandbox Mô phỏng Live 5-Step Data Repair & Đánh giá Rủi ro")
-    st.caption("Chọn nhanh 1 kịch bản giao dịch bẩn bên dưới hoặc tự chỉnh thông số để quan sát pipeline làm sạch và chấm điểm tức thì.")
+    render_section_header(
+        "BƯỚC 1 · SANDBOX DATA REPAIR 5 BƯỚC (M1–M5)",
+        "Mô phỏng Làm sạch Dữ liệu Bẩn & Chấm điểm Rủi ro Tức thì",
+        "Chọn 1 kịch bản giao dịch có sẵn bên dưới hoặc tự điều chỉnh từng nhóm thông số để xem hệ thống tự động sửa lỗi và quyết định chặn theo 3 ngưỡng.",
+    )
 
+    active_preset_key = st.session_state.get("sandbox_active_preset", "dirty_neg")
     pb1, pb2, pb3 = st.columns(3)
-    pb1.button(
-        "🧪 " + SANDBOX_PRESETS["dirty_neg"]["label"],
-        width="stretch",
-        on_click=_apply_sandbox_preset,
-        args=("dirty_neg",),
-    )
-    pb2.button(
-        "⚡ " + SANDBOX_PRESETS["outlier_amt"]["label"],
-        width="stretch",
-        on_click=_apply_sandbox_preset,
-        args=("outlier_amt",),
-    )
-    pb3.button(
-        "📱 " + SANDBOX_PRESETS["mobile_c"]["label"],
-        width="stretch",
-        on_click=_apply_sandbox_preset,
-        args=("mobile_c",),
+    for col, pkey in zip((pb1, pb2, pb3), ("dirty_neg", "outlier_amt", "mobile_c")):
+        col.button(
+            SANDBOX_PRESETS[pkey]["button_label"],
+            width="stretch",
+            type="primary" if active_preset_key == pkey else "secondary",
+            on_click=_apply_sandbox_preset,
+            args=(pkey,),
+        )
+
+    active_preset = SANDBOX_PRESETS.get(active_preset_key, SANDBOX_PRESETS["dirty_neg"])
+    st.markdown(
+        f'<div class="scenario-banner">'
+        f'<p class="scenario-title">{html.escape(active_preset["title"])}</p>'
+        f'<p class="scenario-body">{html.escape(active_preset["summary"])}</p>'
+        f"</div>",
+        unsafe_allow_html=True,
     )
 
     with st.form("sandbox_repair_form"):
+        render_form_group_header(
+            "Nhóm 1: Thông tin giao dịch & thẻ thanh toán",
+            "Xác định nhóm sản phẩm, giá trị thanh toán (kiểm tra lỗi âm / cắt biên P99.9 bước M2) và loại thẻ.",
+        )
         r1c1, r1c2, r1c3, r1c4 = st.columns(4)
-        sb_product = r1c1.selectbox("ProductCD", ["W", "H", "C", "S", "R"], key="sb_ProductCD")
-        sb_amt = r1c2.number_input("TransactionAmt (USD)", step=10.0, format="%.2f", key="sb_TransactionAmt")
+        sb_product = r1c1.selectbox(
+            "Nhóm sản phẩm (ProductCD)",
+            ["W", "C", "H", "R", "S"],
+            format_func=lambda x: PRODUCT_CD_LABELS.get(x, x),
+            key="sb_ProductCD",
+            help="Loại hình giao dịch theo chuẩn IEEE-CIS; dùng làm khóa gom nhóm trung vị và ngưỡng P99.9.",
+        )
+        sb_amt = r1c2.number_input(
+            "Giá trị giao dịch (USD)",
+            step=10.0,
+            format="%.2f",
+            key="sb_TransactionAmt",
+            help="Nhập số âm như -120.5 hoặc cực lớn như 25000 để kích hoạt bước sửa ngoại lệ M2.",
+        )
         sb_card4 = r1c3.selectbox(
-            "Mạng thẻ (card4)",
+            "Mạng phát hành thẻ",
             ["visa", "mastercard", "discover", "american express", "missing"],
+            format_func=lambda x: CARD4_LABELS.get(x, x),
             key="sb_card4",
+            help="Tổ chức phát hành thẻ (card4), kết hợp với ProductCD để điền khuyết trung vị theo nhóm ở bước M3.",
         )
         sb_card6 = r1c4.selectbox(
-            "Loại thẻ (card6)",
+            "Loại thẻ thanh toán",
             ["debit", "credit", "debit or credit", "charge card", "missing"],
+            format_func=lambda x: CARD6_LABELS.get(x, x),
             key="sb_card6",
+            help="Phân loại thẻ ghi nợ hoặc tín dụng (card6).",
         )
 
+        render_form_group_header(
+            "Nhóm 2: Định danh ngân hàng & địa lý (để trống = NULL để thử điền khuyết bước M3)",
+            "Các ô để trống sẽ tự động tăng bộ đếm missing_count và được điền khuyết theo trung vị nhóm (ProductCD, card4).",
+        )
         r2c1, r2c2, r2c3, r2c4 = st.columns(4)
-        sb_card2 = r2c1.text_input("card2 (để trống = NULL)", key="sb_card2")
-        sb_addr1 = r2c2.text_input("addr1 (để trống = NULL)", key="sb_addr1")
-        sb_dist1 = r2c3.text_input("dist1 (để trống = NULL)", key="sb_dist1")
-        sb_d15 = r2c4.text_input("D15 (để trống = NULL)", key="sb_D15")
+        sb_card2 = r2c1.text_input(
+            "Mã ngân hàng phát hành (card2)",
+            key="sb_card2",
+            placeholder="VD: 321 — bỏ trống để điền trung vị",
+            help="Mã định danh ngân hàng phát hành thẻ (100–600). Bỏ trống = NULL để kích hoạt điền trung vị theo nhóm.",
+        )
+        sb_addr1 = r2c2.text_input(
+            "Mã vùng địa chỉ thanh toán (addr1)",
+            key="sb_addr1",
+            placeholder="VD: 299 — bỏ trống = NULL",
+            help="Mã khu vực địa chỉ thanh toán (100–540). Bỏ trống sẽ được điền khuyết theo nhóm.",
+        )
+        sb_dist1 = r2c3.text_input(
+            "Khoảng cách giao dịch (dist1)",
+            key="sb_dist1",
+            placeholder="VD: 19 — bỏ trống = NULL",
+            help="Khoảng cách địa lý ước tính giữa địa chỉ thanh toán và điểm giao dịch. Bỏ trống = NULL.",
+        )
+        sb_d15 = r2c4.text_input(
+            "Số ngày từ giao dịch trước (D15)",
+            key="sb_D15",
+            placeholder="VD: -5 (lỗi âm) hoặc 12",
+            help="Độ lệch thời gian (ngày) kể từ giao dịch trước. Số âm như -5 là lỗi dữ liệu và sẽ được sửa về 0 ở bước M2.",
+        )
 
+        render_form_group_header(
+            "Nhóm 3: Môi trường thiết bị & email (chuẩn hóa chuỗi thô bước M1)",
+            "Kiểm tra khả năng chuẩn hóa bí danh email, gom họ hệ điều hành (id_30) và gom họ trình duyệt (id_31).",
+        )
         r3c1, r3c2, r3c3, r3c4 = st.columns(4)
-        sb_dev = r3c1.selectbox("DeviceType", ["desktop", "mobile", "missing"], key="sb_DeviceType")
-        sb_email = r3c2.text_input("P_emaildomain", key="sb_P_emaildomain", placeholder="VD: googlemail.com")
-        sb_id30 = r3c3.text_input("id_30 (Hệ điều hành thô)", key="sb_id_30", placeholder="VD: Android 7.0, Windows 10")
-        sb_id31 = r3c4.text_input("id_31 (Trình duyệt thô)", key="sb_id_31", placeholder="VD: chrome 62.0 for android")
+        sb_dev = r3c1.selectbox(
+            "Loại thiết bị",
+            ["desktop", "mobile", "missing"],
+            format_func=lambda x: DEVICE_TYPE_LABELS.get(x, x),
+            key="sb_DeviceType",
+            help="Thiết bị thực hiện thanh toán (DeviceType).",
+        )
+        sb_email = r3c2.text_input(
+            "Tên miền email người mua",
+            key="sb_P_emaildomain",
+            placeholder="VD: googlemail.com -> gmail.com",
+            help="Trường P_emaildomain. Bí danh như googlemail.com hoặc chữ hoa sẽ được chuẩn hóa về gmail.com.",
+        )
+        sb_id30 = r3c3.text_input(
+            "Hệ điều hành gốc (chưa chuẩn hóa)",
+            key="sb_id_30",
+            placeholder="VD: Windows 10, Android 7.0",
+            help="Trường id_30 thô; hệ thống gom về họ chuẩn (Windows, iOS, Android, macOS, Other).",
+        )
+        sb_id31 = r3c4.text_input(
+            "Trình duyệt gốc (chưa chuẩn hóa)",
+            key="sb_id_31",
+            placeholder="VD: chrome 63.0, safari 11.0",
+            help="Trường id_31 thô; hệ thống gom về họ chuẩn (Chrome, Safari, Firefox, Edge, Other).",
+        )
 
-        run_sandbox = st.form_submit_button("🚀 Chạy Live Data Repair & Chấm điểm", type="primary", width="stretch")
+        st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+        run_sandbox = st.form_submit_button("Chạy Data Repair & Chấm điểm rủi ro", type="primary", width="stretch")
 
     should_run_sb = (
         run_sandbox
@@ -1264,7 +1794,7 @@ with tab4:
             r_sb.raise_for_status()
             st.session_state["sandbox_result"] = r_sb.json()
         except ValueError:
-            st.error("Các trường số (card2, addr1, dist1, D15) phải là số hợp lệ hoặc để trống.")
+            st.error("Các ô số (card2, addr1, dist1, D15) phải là giá trị số hợp lệ hoặc để trống.")
         except Exception as exc:
             st.warning(f"Chưa gọi được endpoint Sandbox ({API_BASE_URL}/api/v1/sandbox/repair-and-score): {exc}")
 
@@ -1275,30 +1805,40 @@ with tab4:
         sb_flags = sb_res.get("repair_flags") or []
         sb_miss = int(sb_res.get("missing_count", 0) or 0)
 
+        st.markdown("<div style='height:0.65rem;'></div>", unsafe_allow_html=True)
+        render_section_header(
+            "KẾT QUẢ LÀM SẠCH & CHẤM ĐIỂM",
+            "Đầu ra Pipeline Data Repair & Quyết định Vận hành",
+        )
+
         sk1, sk2, sk3 = st.columns(3)
         sk1.markdown(
-            render_kpi_card("Điểm rủi ro ước lượng", f"{est_score:.4f}", f"Phân mức: {sb_risk.upper()}", "#DC2626" if est_score >= 0.5 else ("#D97706" if est_score >= 0.2 else "#059669")),
+            render_kpi_card(
+                "Điểm rủi ro ước lượng",
+                f"{est_score:.4f}",
+                f"Phân mức: {sb_risk.upper()}",
+                "#B91C1C" if est_score >= 0.5 else ("#B45309" if est_score >= 0.2 else "#065F46"),
+            ),
             unsafe_allow_html=True,
         )
         sk2.markdown(
-            render_kpi_card("Số trường thiếu phát hiện", f"{sb_miss}", "Tự động điền khuyết trung vị theo nhóm", "#0D9488"),
+            render_kpi_card("Số trường khuyết phát hiện", f"{sb_miss}", "Tự động điền khuyết trung vị theo nhóm", "#0F766E"),
             unsafe_allow_html=True,
         )
         sk3.markdown(
-            render_kpi_card("Số quy tắc Repair kích hoạt", f"{len(sb_flags)}", "5-Step Data Repair Engine", "#1D4ED8"),
+            render_kpi_card("Quy tắc Repair kích hoạt", f"{len(sb_flags)}", "Động cơ làm sạch 5 bước M1–M5", "#1E3A8A"),
             unsafe_allow_html=True,
         )
 
         st.markdown(
-            f"<div style='margin: 0.7rem 0;'>"
-            f"<strong>Mức rủi ro:</strong> {risk_badge_html(sb_risk)} &nbsp; "
+            f'<div class="badge-panel">'
+            f"<strong>Mức rủi ro tổng hợp:</strong> {risk_badge_html(sb_risk)} &nbsp; "
             f"<strong>Cờ Repair kích hoạt:</strong> {flags_badges_html(sb_flags)}"
             f"</div>",
             unsafe_allow_html=True,
         )
 
-        # Decisions at 3 operating thresholds
-        st.markdown("##### Quyết định tại 3 Ngưỡng Vận hành (0,05 · 0,225 · 0,50)")
+        st.markdown('<div class="section-kicker">QUYẾT ĐỊNH TẠI 3 NGƯỠNG VẬN HÀNH</div>', unsafe_allow_html=True)
         th_decisions = sb_res.get("threshold_decisions") or []
         if isinstance(th_decisions, list) and len(th_decisions) == 3:
             dc_cols = st.columns(3)
@@ -1306,66 +1846,104 @@ with tab4:
                 thr = float(item.get("threshold", 0.5))
                 decision = str(item.get("decision", "ALLOW")).upper()
                 flagged = decision != "ALLOW"
-                accent = "#DC2626" if flagged else "#059669"
-                verdict = "🚨 CẢNH BÁO / CHẶN (FLAG_FRAUD)" if flagged else "✅ CHO QUA (ALLOW)"
+                accent = "#B91C1C" if flagged else "#065F46"
+                pill_cls = "verdict-flag" if flagged else "verdict-allow"
+                verdict = "CẢNH BÁO / CHẶN (FLAG_FRAUD)" if flagged else "CHO QUA (ALLOW)"
                 label_txt = str(item.get("label", f"Ngưỡng {thr}"))
                 col.markdown(
                     f'<div class="decision-card" style="--accent: {accent};">'
-                    f'<div style="font-size:0.82rem; color:#475569; font-weight:600;">Ngưỡng τ = {thr:.3f}</div>'
-                    f'<div style="font-size:1.0rem; font-weight:700; color:{accent}; margin:0.25rem 0;">{verdict}</div>'
-                    f'<div style="font-size:0.78rem; color:#64748B;">{html.escape(label_txt)}</div>'
+                    f'<div style="font-size:0.78rem; color:#475569; font-weight:700; text-transform:uppercase;">Ngưỡng quyết định τ = {thr:.3f}</div>'
+                    f'<div><span class="verdict-pill {pill_cls}">{verdict}</span></div>'
+                    f'<div style="font-size:0.8rem; color:#475569;">{html.escape(label_txt)}</div>'
                     f"</div>",
                     unsafe_allow_html=True,
                 )
         else:
             default_thresholds = [
-                ("Ngưỡng tối ưu chi phí (0,05)", 0.05, "Tối ưu chi phí vận hành (FN=150$, FP=5$)"),
+                ("Ngưỡng tối ưu chi phí (0,050)", 0.05, "Tối ưu chi phí vận hành (FN=150$, FP=5$)"),
                 ("Ngưỡng tối ưu F1 (0,225)", 0.225, "Cân bằng Precision/Recall (Best-F1 = 0,5004)"),
-                ("Ngưỡng mặc định (0,50)", 0.50, "Ngưỡng phân loại mặc định (0,50)"),
+                ("Ngưỡng mặc định (0,500)", 0.50, "Ngưỡng phân loại mặc định (0,50)"),
             ]
             dc1, dc2, dc3 = st.columns(3)
             for col, (title_th, thr, desc_th) in zip((dc1, dc2, dc3), default_thresholds):
                 flagged = est_score >= thr
-                accent = "#DC2626" if flagged else "#059669"
-                verdict = "🚨 CẢNH BÁO / CHẶN (FLAG_FRAUD)" if flagged else "✅ CHO QUA (ALLOW)"
+                accent = "#B91C1C" if flagged else "#065F46"
+                pill_cls = "verdict-flag" if flagged else "verdict-allow"
+                verdict = "CẢNH BÁO / CHẶN (FLAG_FRAUD)" if flagged else "CHO QUA (ALLOW)"
                 col.markdown(
                     f'<div class="decision-card" style="--accent: {accent};">'
-                    f'<div style="font-size:0.82rem; color:#475569; font-weight:600;">{html.escape(title_th)}</div>'
-                    f'<div style="font-size:1.0rem; font-weight:700; color:{accent}; margin:0.25rem 0;">{verdict}</div>'
-                    f'<div style="font-size:0.78rem; color:#64748B;">{html.escape(desc_th)}</div>'
+                    f'<div style="font-size:0.78rem; color:#475569; font-weight:700; text-transform:uppercase;">{html.escape(title_th)}</div>'
+                    f'<div><span class="verdict-pill {pill_cls}">{verdict}</span></div>'
+                    f'<div style="font-size:0.8rem; color:#475569;">{html.escape(desc_th)}</div>'
                     f"</div>",
                     unsafe_allow_html=True,
                 )
 
-        sb_left, sb_right = st.columns([1.15, 1.15])
-        with sb_left:
-            st.markdown("##### Bảng Trước vs Sau Data Repair")
+        st.markdown("<div style='height:0.75rem;'></div>", unsafe_allow_html=True)
+        sb_left, sb_right = st.columns([1.25, 1.0])
+        with sb_left.container(border=True):
+            st.markdown(
+                '<div class="section-kicker">CHI TIẾT BIẾN ĐỔI DỮ LIỆU</div>'
+                '<p class="form-group-title" style="margin-bottom:0.4rem;">Bảng Trước vs Sau Data Repair (tô xanh các trường đã sửa)</p>',
+                unsafe_allow_html=True,
+            )
             df_sb_diff, _ = build_diff_dataframe(sb_res)
             if not df_sb_diff.empty:
-                st.dataframe(df_sb_diff.drop(columns=["_changed"]), width="stretch", hide_index=True, height=320)
-        with sb_right:
-            st.markdown("##### Top giao dịch thực tương đồng trên MongoDB Atlas")
+                st.dataframe(
+                    style_diff_dataframe(df_sb_diff.drop(columns=["_changed"])),
+                    width="stretch",
+                    hide_index=True,
+                    height=330,
+                )
+        with sb_right.container(border=True):
+            st.markdown(
+                '<div class="section-kicker">ĐỐI CHIẾU DỮ LIỆU THỰC</div>'
+                '<p class="form-group-title" style="margin-bottom:0.4rem;">Top 5 giao dịch tương đồng trên MongoDB Atlas</p>',
+                unsafe_allow_html=True,
+            )
             sim_tx = sb_res.get("similar_transactions") or []
             if sim_tx:
-                st.dataframe(pd.DataFrame(sim_tx), width="stretch", hide_index=True, height=320)
+                sim_rename = {
+                    "TransactionID": "Mã GD",
+                    "ProductCD": "Nhóm SP",
+                    "TransactionAmt": "Giá trị (USD)",
+                    "DeviceType": "Thiết bị",
+                    "os_family": "Họ OS",
+                    "missing_count": "Khuyết",
+                    "fraud_score": "Điểm rủi ro",
+                    "risk_level": "Mức rủi ro",
+                    "review_status": "Trạng thái",
+                }
+                st.dataframe(
+                    pd.DataFrame(sim_tx).rename(columns=sim_rename),
+                    width="stretch",
+                    hide_index=True,
+                    height=330,
+                )
             else:
                 st.info("Không tìm thấy giao dịch tương đồng trên Atlas cho tổ hợp này.")
 
     # Section B: Interactive Cost-Threshold Simulator
     st.divider()
-    st.markdown("#### B. Trình mô phỏng Tối ưu Ngưỡng Chi phí (Cost-Threshold Simulator)")
+    render_section_header(
+        "BƯỚC 2 · MÔ PHỎNG NGƯỠNG CHI PHÍ NGHIỆP VỤ",
+        "Trình tối ưu Ngưỡng Quyết định (Cost-Threshold Simulator)",
+        "Kéo thanh trượt để so sánh Precision, Recall, F1 và tổng chi phí vận hành (bỏ lọt gian lận FN = 150 USD, cảnh báo nhầm FP = 5 USD).",
+    )
     try:
         th_rows = fetch_thresholds(API_BASE_URL)
         df_th = pd.DataFrame(th_rows)
         if not df_th.empty and "threshold" in df_th.columns:
             df_th = df_th.sort_values("threshold").reset_index(drop=True)
             th_values = [round(float(x), 3) for x in df_th["threshold"].tolist()]
-            selected_t = st.select_slider(
-                "Kéo thanh trượt để mô phỏng ngưỡng quyết định (Threshold τ)",
-                options=th_values,
-                value=0.05 if 0.05 in th_values else th_values[0],
-                format_func=lambda v: f"{v:.3f}",
-            )
+            with st.container(border=True):
+                selected_t = st.select_slider(
+                    "Chọn ngưỡng quyết định (Threshold τ)",
+                    options=th_values,
+                    value=0.05 if 0.05 in th_values else th_values[0],
+                    format_func=lambda v: f"{v:.3f}",
+                    help="Giao dịch có xác suất dự đoán >= τ sẽ bị gắn cờ cảnh báo gian lận.",
+                )
 
             row_sel = df_th.iloc[(df_th["threshold"] - selected_t).abs().argsort()[:1]].iloc[0]
             row_base = df_th.iloc[(df_th["threshold"] - 0.50).abs().argsort()[:1]].iloc[0]
@@ -1375,15 +1953,15 @@ with tab4:
 
             tc1, tc2, tc3, tc4, tc5 = st.columns(5)
             tc1.markdown(
-                render_kpi_card("Precision", f"{float(row_sel['precision']):.4f}", f"Tại ngưỡng τ = {selected_t:.3f}", "#1D4ED8"),
+                render_kpi_card("Precision", f"{float(row_sel['precision']):.4f}", f"Tại ngưỡng τ = {selected_t:.3f}", "#1E3A8A"),
                 unsafe_allow_html=True,
             )
             tc2.markdown(
-                render_kpi_card("Recall", f"{float(row_sel['recall']):.4f}", "Tỷ lệ bắt đúng gian lận", "#DC2626"),
+                render_kpi_card("Recall", f"{float(row_sel['recall']):.4f}", "Tỷ lệ bắt đúng gian lận", "#B91C1C"),
                 unsafe_allow_html=True,
             )
             tc3.markdown(
-                render_kpi_card("F1-Score", f"{float(row_sel['f1']):.4f}", "Best-F1 = 0,5004 @ 0,225", "#059669"),
+                render_kpi_card("F1-Score", f"{float(row_sel['f1']):.4f}", "Best-F1 = 0,5004 @ 0,225", "#065F46"),
                 unsafe_allow_html=True,
             )
             tc4.markdown(
@@ -1395,16 +1973,18 @@ with tab4:
                     "Tiết kiệm vs τ=0,50",
                     f"{savings_pct:+.2f}%",
                     f"Mốc 0,50: ${cost_base:,.0f}",
-                    "#059669" if savings_pct >= 0 else "#DC2626",
+                    "#065F46" if savings_pct >= 0 else "#B91C1C",
                 ),
                 unsafe_allow_html=True,
             )
 
-            st.markdown("<div style='height:0.65rem;'></div>", unsafe_allow_html=True)
+            st.markdown("<div style='height:0.5rem;'></div>", unsafe_allow_html=True)
             chart_cost, chart_prf = build_threshold_charts(df_th, selected_t)
             ch_l, ch_r = st.columns(2)
-            ch_l.altair_chart(chart_cost, width="stretch")
-            ch_r.altair_chart(chart_prf, width="stretch")
+            with ch_l.container(border=True):
+                st.altair_chart(chart_cost, width="stretch")
+            with ch_r.container(border=True):
+                st.altair_chart(chart_prf, width="stretch")
         else:
             st.info("Chưa có dữ liệu bảng ngưỡng chi phí từ API.")
     except Exception as exc:
@@ -1412,10 +1992,14 @@ with tab4:
 
 
 # ===========================================================================
-# TAB 5: Phân tích ProductCD & Nhật ký Kiểm toán
+# TAB 5: ProductCD & Nhật ký
 # ===========================================================================
 with tab5:
-    st.markdown("#### Phân tích Rủi ro & Thiếu dữ liệu theo ProductCD")
+    render_section_header(
+        "PHÂN TÍCH PHÂN KHÚC SẢN PHẨM",
+        "Tương quan Mức độ Khuyết dữ liệu & Rủi ro theo ProductCD",
+        "Tổng hợp từ 30.000 bản ghi giám sát trên MongoDB Atlas theo từng nhóm sản phẩm thanh toán.",
+    )
     try:
         prod_items = fetch_by_product(API_BASE_URL)
         if prod_items:
@@ -1456,30 +2040,36 @@ with tab5:
                         alt.Tooltip("avg_missing_count:Q", title="Số trường thiếu TB", format=".2f"),
                     ],
                 )
-                .properties(height=300, title="Tương quan giữa Mức độ thiếu dữ liệu & Điểm gian lận theo ProductCD")
+                .properties(height=300, title="Tương quan Mức độ thiếu dữ liệu & Điểm gian lận theo ProductCD")
             )
             a_left, a_right = st.columns([1.25, 1.0])
-            a_left.altair_chart(chart_missing, width="stretch")
-            a_right.dataframe(
-                df_prod[display_cols].rename(columns={
-                    "ProductCD": "ProductCD",
-                    "count": "Tổng GD",
-                    "high_risk_count": "GD Rủi ro cao",
-                    "high_risk_rate_pct": "Tỷ lệ High (%)",
-                    "avg_fraud_score": "Điểm gian lận TB",
-                    "avg_missing_count": "Trường thiếu TB",
-                }),
-                width="stretch",
-                hide_index=True,
-                height=300,
-            )
+            with a_left.container(border=True):
+                st.altair_chart(chart_missing, width="stretch")
+            with a_right.container(border=True):
+                st.dataframe(
+                    df_prod[display_cols].rename(columns={
+                        "ProductCD": "Nhóm SP",
+                        "count": "Tổng GD",
+                        "high_risk_count": "GD Rủi ro cao",
+                        "high_risk_rate_pct": "Tỷ lệ High (%)",
+                        "avg_fraud_score": "Điểm gian lận TB",
+                        "avg_missing_count": "Trường thiếu TB",
+                    }),
+                    width="stretch",
+                    hide_index=True,
+                    height=300,
+                )
         else:
             st.info("Chưa có dữ liệu thống kê theo ProductCD.")
     except Exception as exc:
         st.warning(f"Chưa tải được thống kê ProductCD: {exc}")
 
     st.divider()
-    st.markdown("#### Nhật ký Kiểm duyệt (`review_audit_logs`)")
+    render_section_header(
+        "TRUY VẾT KIỂM TOÁN BẤT BIẾN",
+        "Nhật ký Kiểm duyệt Chuyên viên (review_audit_logs)",
+        "Mọi thao tác xác nhận gian lận hoặc cảnh báo nhầm từ Tab 3 đều được ghi vết kèm thời điểm và người thực hiện.",
+    )
     try:
         logs_payload = fetch_audit_logs(API_BASE_URL, limit=100)
         total_logs = int(logs_payload.get("total", 0))
@@ -1491,13 +2081,22 @@ with tab5:
         if log_items:
             df_logs = pd.DataFrame(log_items)
             h_col2.download_button(
-                "📥 Tải CSV Nhật ký kiểm toán",
+                "Tải CSV Nhật ký kiểm toán",
                 data=df_logs.to_csv(index=False).encode("utf-8-sig"),
                 file_name="review_audit_logs.csv",
                 mime="text/csv",
                 width="stretch",
             )
-            st.dataframe(df_logs, width="stretch", hide_index=True)
+            log_rename = {
+                "TransactionID": "Mã GD",
+                "previous_status": "Trạng thái cũ",
+                "new_status": "Trạng thái mới",
+                "reviewer": "Chuyên viên",
+                "note": "Ghi chú nghiệp vụ",
+                "updated_at": "Thời điểm cập nhật (UTC)",
+            }
+            with st.container(border=True):
+                st.dataframe(df_logs.rename(columns=log_rename), width="stretch", hide_index=True)
         else:
             st.info("Chưa có thao tác kiểm duyệt nào trong review_audit_logs.")
     except Exception as exc:

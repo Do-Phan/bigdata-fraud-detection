@@ -5,7 +5,9 @@
 **Học viên:** Phan Anh Đô (`MIT26202`)  
 **Giảng viên hướng dẫn:** TS. Võ Thị Hồng Tuyết  
 **Trường:** Đại học Ngoại ngữ - Tin học TP. Hồ Chí Minh (HUFLIT)  
-**Kho mã nguồn công khai:** <https://github.com/Do-Phan/bigdata-fraud-detection>
+**Kho mã nguồn công khai:** <https://github.com/Do-Phan/bigdata-fraud-detection>  
+**Demo Dashboard trực tuyến (Streamlit Community Cloud):** <https://bigdata-fraud-detection-eab3zxntnobu42ic5rgyyy.streamlit.app/>  
+**Live REST API & Swagger Docs (Render):** <https://bigdata-fraud-detection.onrender.com> (`/docs`, `/health`)
 
 Hệ thống kết hợp đồng bộ bốn trụ cột công nghệ: **MongoDB Atlas (M0)** + **PySpark (MongoDB Spark Connector 10.4.0)** + **Ngôn ngữ R** + **Prototype FastAPI & Streamlit**, thực nghiệm trên toàn bộ **590.540 giao dịch** và **144.233 hồ sơ thiết bị** (48 trường lõi: khóa chính `TransactionID` + 47 thuộc tính) từ bộ dữ liệu **IEEE-CIS Fraud Detection** (OpenML 46858).
 
@@ -82,6 +84,10 @@ streamlit run prototype\app\streamlit_app.py
 ```
 
 ### 4. Triển khai công khai miễn phí (Cloud Hosting)
+Hệ thống đã được triển khai công khai và hoạt động trực tuyến:
+- **Streamlit Pro Dashboard (5 tab):** <https://bigdata-fraud-detection-eab3zxntnobu42ic5rgyyy.streamlit.app/>
+- **FastAPI v2 REST API & Swagger UI (Render):** <https://bigdata-fraud-detection.onrender.com/docs> (kiểm tra sức khỏe tại `/health`)
+
 Xem hướng dẫn chi tiết từng bước tại [`DEPLOYMENT.md`](DEPLOYMENT.md) cho cả hai kiến trúc miễn phí:
 - **Phương án 1:** Render Free (FastAPI) + Streamlit Community Cloud (Dashboard)
 - **Phương án 2:** Hugging Face Spaces Free Docker (All-in-One FastAPI + Streamlit + Nginx)

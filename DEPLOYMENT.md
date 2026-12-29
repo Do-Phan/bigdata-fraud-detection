@@ -2,6 +2,16 @@
 
 Tài liệu này hướng dẫn triển khai Prototype **Big Data Fraud Detection & Automated Data Repair** (FastAPI + Streamlit + MongoDB Atlas) lên môi trường công khai miễn phí, phục vụ demo trực tiếp và đính kèm URL vào Chương 4 báo cáo tiểu luận.
 
+## Trạng thái Triển khai Thực tế (Live Production URLs)
+
+| Thành phần | Nền tảng | Địa chỉ công khai (HTTPS) |
+| :--- | :--- | :--- |
+| **Demo Dashboard (5 Tabs)** | Streamlit Community Cloud | `https://bigdata-fraud-detection-eab3zxntnobu42ic5rgyyy.streamlit.app/` |
+| **Live REST API & Swagger UI** | Render Free (Auto-Deploy) | `https://bigdata-fraud-detection.onrender.com` (`/docs`, `/health`) |
+| **Mã nguồn & Báo cáo LaTeX** | GitHub Public Repository | `https://github.com/Do-Phan/bigdata-fraud-detection` |
+
+> *Cơ chế cập nhật*: Cả Streamlit Community Cloud và Render đều tự động redeploy khi đẩy commit mới lên nhánh `main` của repo `Do-Phan/bigdata-fraud-detection`. Container Docker (`Dockerfile` + `docker/start.sh`) tự động lắng nghe `${PORT:-7860}` và chờ cả FastAPI (`:8000`) lẫn Streamlit (`:8501`) sẵn sàng trước khi khởi chạy Nginx, đảm bảo không phát sinh lỗi `502` lúc khởi động trên cả Render lẫn Hugging Face Spaces.
+
 ---
 
 ## 0. Cấu hình MongoDB Atlas & Bảo mật (Bắt buộc cho cả 2 phương án)
