@@ -37,13 +37,13 @@ Bài tiểu luận triển khai đồng bộ năm nội dung nghiên cứu chín
 
 Các giới hạn thực nghiệm và đánh đổi thiết kế của bài tiểu luận được tóm tắt tại Bảng~\ref{tab:scope_limits}.
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Phạm vi dữ liệu, công nghệ và giới hạn thực nghiệm của bài tiểu luận.}
 \label{tab:scope_limits}
-\widetablesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{5.8cm} >{\raggedright\arraybackslash}p{5.6cm}}
+\tablesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}L{3.4cm} L{6.2cm} L{6.2cm}@{}}
 \toprule
 \textbf{Khía cạnh} & \textbf{Phạm vi triển khai} & \textbf{Giới hạn và lý do kỹ thuật} \\
 \midrule
@@ -52,15 +52,14 @@ Số chiều thuộc tính & Chọn lọc 48 trường lõi (khóa chính \textt
 Dung lượng lưu kết quả & \texttt{raw\_transactions} lưu đủ 590.540 docs; \texttt{repaired\_transactions} lưu Top 30.000 giao dịch rủi ro cao nhất. & Đảm bảo tổng dung lượng cluster luôn dưới trần 512~MB mà vẫn bao phủ vượt tổng số ca gian lận (20.663 ca) cho Prototype. \\
 Chế độ xử lý & Xử lý theo lô (\textit{batch}) trên Google Colab + truy vấn tương tác qua FastAPI/Streamlit. & Chưa triển khai luồng streaming thời gian thực (Kafka/Spark Streaming) và chưa kiểm thử cụm nhiều node vật lý độc lập. \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
 \section{PHƯƠNG PHÁP THỰC HIỆN}
 
 Bài tiểu luận kết hợp quy trình phân tích dữ liệu \textbf{CRISP-DM} với vòng lặp kiểm toán chất lượng dữ liệu và kiểm thử phần mềm theo 6 pha tuần tự, minh họa tại Hình~\ref{fig:methodology}. Dữ liệu thô được nạp vào MongoDB Atlas qua kịch bản ETL theo lô; các tác vụ xử lý phân tán nặng, Data Repair, huấn luyện 5 mô hình và thống kê R được tách biệt thực thi trên Google Colab; trong khi giao diện Prototype và bộ unit test tự động chạy kiểm chứng tại máy cục bộ.
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[

@@ -9,7 +9,7 @@ MongoDB là hệ quản trị cơ sở dữ liệu NoSQL theo mô hình tài li�
 
 Với dữ liệu giao dịch thương mại điện tử IEEE-CIS, chỉ có 24,42\% giao dịch mang thông tin định danh thiết bị (\texttt{identity}) và nhiều trường phụ thuộc từng kênh sản phẩm bị khuyết tới 75\%--100\%. Nếu dùng bảng quan hệ phẳng, hệ thống phải lưu trữ hàng loạt ô \texttt{NULL} hoặc thực hiện phép nối \texttt{LEFT JOIN} qua mỗi truy vấn đọc. Mô hình tài liệu cho phép bỏ qua hoàn toàn các khóa con bị khuyết khi nạp, giúp tiết kiệm dung lượng BSON và đảm bảo tính cục bộ dữ liệu (\textit{data locality}) khi đọc trọn vẹn một hồ sơ giao dịch chỉ với một thao tác I/O. Hình~\ref{fig:rdbms_vs_mongo} minh họa sự khác biệt giữa hai mô hình tổ chức dữ liệu này.
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
@@ -55,7 +55,7 @@ Về đánh đổi bộ nhớ chỉ mục, mỗi chỉ mục B-Tree bổ sung tr
 \subsubsection{Kiến trúc thực thi DAG, Catalyst Optimizer và Tungsten}
 Apache Spark được xây dựng xoay quanh mô hình tính toán phân tán trong bộ nhớ, khắc phục nhược điểm đọc/ghi đĩa liên tục sau mỗi vòng lặp của Hadoop MapReduce truyền thống \cite{zaharia2016apache}. Mọi phép biến đổi trên DataFrame (\texttt{filter}, \texttt{select}, \texttt{join}, \texttt{groupBy}) đều được ghi nhận dưới dạng thực thi lười (\textit{lazy evaluation}) thành một \textbf{Đồ thị có hướng không chu trình (DAG)} và chỉ thực sự chạy khi gặp hành động (\textit{action}) như \texttt{count()}, \texttt{collect()} hoặc \texttt{save()}.
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
@@ -193,15 +193,15 @@ Các nghiên cứu nền tảng liên quan trực tiếp đến bài toán phát
   \item \textbf{Nhóm 4 -- Hệ sinh thái lưu trữ NoSQL và tính toán phân tán:} Zaharia và cộng sự \cite{zaharia2016apache} giới thiệu kiến trúc Spark thống nhất xử lý lô và học máy phân tán; hệ thống tài liệu MongoDB \cite{mongodb_docs} cùng các nền tảng thống kê R \cite{rcore2024} hình thành ngăn xếp công nghệ chuẩn cho phân tích dữ liệu bán cấu trúc.
 \end{itemize}
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Bảng đối chiếu tổng hợp các nhóm công trình liên quan và đề tài đề xuất.}
 \label{tab:related_works}
-\small
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{>{\raggedright\arraybackslash}p{4.0cm} c c c c c c}
+\widetablesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}L{4.7cm} >{\centering\arraybackslash}p{1.68cm} >{\centering\arraybackslash}p{1.68cm} >{\centering\arraybackslash}p{1.68cm} >{\centering\arraybackslash}p{1.68cm} >{\centering\arraybackslash}p{1.68cm} >{\centering\arraybackslash}p{1.68cm}@{}}
 \toprule
-\textbf{Nghiên cứu / Hệ thống} & \textbf{NoSQL lồng nhau} & \textbf{Xử lý PySpark} & \textbf{Data Repair có vết} & \textbf{Kiểm toán R} & \textbf{Ablation / Chi phí} & \textbf{Prototype Audit} \\
+\textbf{Nghiên cứu / Hệ thống} & \textbf{NoSQL lồng nhau} & \textbf{Xử lý PySpark} & \textbf{Repair có vết} & \textbf{Kiểm toán R} & \textbf{Ablation / Chi phí} & \textbf{Prototype Audit} \\
 \midrule
 Dal Pozzolo et al. \cite{dalpozzolo2015credit} & -- & -- & -- & -- & \checkmark & -- \\
 HoloClean \cite{rekatsinas2017holoclean} & -- & -- & \checkmark & -- & -- & -- \\
@@ -212,8 +212,7 @@ XGBoost / LightGBM \cite{chen2016xgboost,ke2017lightgbm} & -- & -- & -- & -- & \
 \midrule
 \textbf{Hệ thống đề xuất (Tiểu luận)} & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
 \section{CÁC VẤN ĐỀ TỒN ĐỌNG}

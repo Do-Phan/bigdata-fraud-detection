@@ -5,7 +5,7 @@
 \usepackage{fontspec}
 \setmainfont{Times New Roman}
 \setsansfont{Arial}
-\setmonofont{Consolas}[Scale=0.88]
+\setmonofont{Consolas}[Scale=0.86]
 
 % --- Căn lề chuẩn HUFLIT: Trái 3.0cm, Phải 1.5cm, Trên 1.5cm, Dưới 1.5cm, Header/Footer ~1.0cm ---
 \usepackage[a4paper, left=3.0cm, right=1.5cm, top=1.5cm, bottom=1.5cm, headheight=15pt, headsep=0.25cm, footskip=0.5cm]{geometry}
@@ -36,7 +36,12 @@
 
 \PassOptionsToPackage{hyphens}{url}
 \usepackage[colorlinks=true, linkcolor=blue!60!black, citecolor=green!45!black, urlcolor=blue!70!black]{hyperref}
+\urlstyle{rm}
 \def\UrlBreaks{\do\/\do-\do.\do_}
+
+% Đồng nhất phông chữ Times New Roman cho mọi văn bản, bảng biểu và định danh nội tuyến
+% (giữ Consolas độc quyền cho khối mã nguồn đa dòng trong môi trường lstlisting)
+\renewcommand{\texttt}[1]{{\rmfamily #1}}
 
 % --- Cỡ chữ 13pt Times New Roman, dãn dòng 1.2, thụt đầu dòng 1.0cm (chuẩn HUFLIT) ---
 \makeatletter
@@ -73,6 +78,21 @@
 \AddToHook{env/table/begin}{\linespread{1.0}\fontsize{12pt}{14.4pt}\selectfont}
 \AddToHook{env/longtable/begin}{\linespread{1.0}\fontsize{12pt}{14.4pt}\selectfont}
 \AddToHook{env/figure/begin}{\linespread{1.0}\fontsize{12pt}{14.4pt}\selectfont}
+
+% --- Tối ưu cơ chế float: tránh trang chỉ có 1 bảng nhỏ & căn lề trên cho float page ---
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.88}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.82}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
 
 % --- Đánh số trang phía trên & giữa, cỡ chữ 13pt (không header text / đường kẻ) ---
 \def\ps@huflit{%

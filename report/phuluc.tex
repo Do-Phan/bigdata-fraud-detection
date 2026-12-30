@@ -74,13 +74,13 @@ Bảng~\ref{tab:full_dict} liệt kê đầy đủ kiểu dữ liệu, số lư�
 
 Bảng~\ref{tab:hourly_full} cung cấp số liệu đầy đủ 24 giờ từ toàn bộ 590.540 giao dịch, và Bảng~\ref{tab:spearman_mat} trình bày ma trận tương quan hạng Spearman thu được từ tập mẫu kiểm toán R ($n = 58.963$).
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Thống kê lưu lượng, tỷ lệ gian lận và giá trị giao dịch trung bình theo 24 giờ ($N = 590.540$).}
 \label{tab:hourly_full}
 \widetablesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{rrrr|rrrr}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}rrrr|rrrr@{}}
 \toprule
 \textbf{Giờ} & \textbf{Số GD} & \textbf{Gian lận (\%)} & \textbf{Mean Amt} & \textbf{Giờ} & \textbf{Số GD} & \textbf{Gian lận (\%)} & \textbf{Mean Amt} \\
 \midrule
@@ -97,17 +97,16 @@ Bảng~\ref{tab:hourly_full} cung cấp số liệu đầy đủ 24 giờ từ t
 10 & 3.627  & 5,32\%  & 132,44 & 22 & 41.139 & 3,27\% & 136,07 \\
 11 & 6.827  & 3,88\%  & 122,98 & 23 & 39.949 & 3,70\% & 130,16 \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Ma trận hệ số tương quan hạng Spearman $\rho$ giữa các biến số sau Data Repair ($n = 58.963$).}
 \label{tab:spearman_mat}
 \widetablesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lcccccc}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
 \textbf{Biến} & \texttt{isFraud} & \texttt{TransactionAmt} & \texttt{missing\_count} & \texttt{card2} & \texttt{addr1} & \texttt{dist1} \\
 \midrule
@@ -118,17 +117,17 @@ Bảng~\ref{tab:hourly_full} cung cấp số liệu đầy đủ 24 giờ từ t
 \texttt{addr1\_repaired} & $+0{,}003$ & $+0{,}005$ & $-0{,}013$ & $+0{,}030$ & 1,000 & $-0{,}022$ \\
 \texttt{dist1\_repaired} & $+0{,}051$ & $-0{,}084$ & $-0{,}279$ & $+0{,}033$ & $-0{,}022$ & 1,000 \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
-\begin{table}[htbp]
+\newpage
+\begin{table}[!htb]
 \centering
 \caption{Ma trận tỷ lệ khuyết dữ liệu (\%) chi tiết của 9 trường tiêu biểu theo từng nhóm \texttt{ProductCD} ($N = 590.540$).}
 \label{tab:app_missing_matrix}
 \widetablesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrrrrrr}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
 \toprule
 \textbf{ProductCD} & \texttt{card2} & \texttt{addr1} & \texttt{dist1} & \texttt{P\_email} & \texttt{D1} & \texttt{D15} & \texttt{DeviceType} & \texttt{id\_30} & \texttt{id\_31} \\
 \midrule
@@ -138,11 +137,9 @@ Bảng~\ref{tab:hourly_full} cung cấp số liệu đầy đủ 24 giờ từ t
 \texttt{S} & 0,65\% & 1,80\% & 100,00\% & 100,00\% & 0,00\% & 69,64\% & 3,10\% & 5,19\% & 6,41\% \\
 \texttt{W} & 1,82\% & 0,06\% & 45,81\% & 18,34\% & 0,23\% & 2,82\% & 100,00\% & 100,00\% & 100,00\% \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
-\clearpage
 \section{MẪU CẤU TRÚC DOCUMENT JSON TRÊN BA COLLECTION MONGODB}
 
 \begin{lstlisting}

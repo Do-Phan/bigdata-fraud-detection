@@ -5,7 +5,7 @@
 \subsection{Kiến trúc tổng thể và luồng dữ liệu}
 Hệ thống được thiết kế theo kiến trúc bốn tầng tách biệt trách nhiệm: (1) Tầng lưu trữ hướng tài liệu trên \textbf{MongoDB Atlas M0}, (2) Tầng xử lý phân tán, làm sạch dữ liệu (\textit{Data Repair}) và học máy bằng \textbf{PySpark} trên Google Colab, (3) Tầng kiểm toán thống kê và trực quan hóa độc lập bằng \textbf{ngôn ngữ R}, và (4) Tầng ứng dụng Prototype gồm \textbf{FastAPI Backend} và giao diện \textbf{Streamlit}. Kiến trúc tổng thể được minh họa tại Hình~\ref{fig:architecture} và phân rã trách nhiệm tại Bảng~\ref{tab:arch_components}.
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
@@ -36,13 +36,13 @@ Hệ thống được thiết kế theo kiến trúc bốn tầng tách biệt t
 \label{fig:architecture}
 \end{figure}
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Phân rã các thành phần lưu trữ, xử lý và ứng dụng trong hệ thống.}
 \label{tab:arch_components}
-\small
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{L{3.2cm} L{4.2cm} L{7.6cm}}
+\tablesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}L{3.2cm} L{4.5cm} L{8.1cm}@{}}
 \toprule
 \textbf{Thành phần} & \textbf{Công nghệ} & \textbf{Nhiệm vụ chính} \\
 \midrule
@@ -53,8 +53,7 @@ Kiểm toán thống kê & Ngôn ngữ R 4.x (\texttt{dplyr}, \texttt{ggplot2}) 
 Dịch vụ API & FastAPI v2 + Pydantic v2 & Cung cấp 10 REST endpoints lọc/phân trang, so sánh trước/sau sửa, sandbox trực tiếp, ngưỡng chi phí, kiểm duyệt và audit log. \\
 Giao diện vận hành & Streamlit Pro (5 Tabs + Altair) & Trực quan hóa KPI/Altair, lọc theo \texttt{fraud\_score}, so sánh diff \texttt{raw}/\texttt{repaired}, mô phỏng Sandbox và tra cứu audit log. \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
 \subsection{Thiết kế lưu trữ MongoDB Atlas, chiến lược chỉ mục và từ điển dữ liệu}
@@ -70,13 +69,13 @@ Toàn bộ dữ liệu trong cơ sở dữ liệu \texttt{bigdata\_fraud} đư�
 \subsubsection{Chiến lược đánh chỉ mục B-Tree}
 Bảng~\ref{tab:mongo_indexes} liệt kê danh sách các chỉ mục được thiết lập nhằm tối ưu đồng thời hai nhóm truy vấn: lọc theo khóa thời gian/sản phẩm khi đọc phân tán từ Spark và tra cứu tức thì theo mã giao dịch hoặc thứ tự rủi ro giảm dần trên Prototype.
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Thiết kế chỉ mục B-Tree cho ba collection trên MongoDB Atlas.}
 \label{tab:mongo_indexes}
-\small
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{L{4.5cm} L{3.8cm} L{2.1cm} L{4.6cm}}
+\tablesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}L{3.9cm} L{4.1cm} L{2.1cm} L{5.3cm}@{}}
 \toprule
 \textbf{Collection} & \textbf{Trường chỉ mục} & \textbf{Tính chất} & \textbf{Mục đích tối ưu} \\
 \midrule
@@ -89,20 +88,19 @@ Bảng~\ref{tab:mongo_indexes} liệt kê danh sách các chỉ mục được t
 \texttt{repaired\_transactions} & \texttt{risk\_level}, \texttt{review\_status}, \texttt{ProductCD}, \texttt{missing\_count} & Non-unique & Tăng tốc bộ lọc đa chiều và gom nhóm \texttt{\$group} trong \texttt{/stats/overview}. \\
 \texttt{review\_audit\_logs} & \texttt{updated\_at (DESC)}, \texttt{TransactionID (ASC)} & Non-unique & Đọc nhật ký kiểm duyệt mới nhất trước và lọc lịch sử theo mã giao dịch. \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
 \subsubsection{Từ điển dữ liệu các nhóm thuộc tính lõi}
 Dựa trên kết quả phân tích 590.540 giao dịch thô, 48 trường lõi (gồm khóa chính \texttt{TransactionID} và 47 thuộc tính) được phân nhóm và mô tả tỷ lệ khuyết thiếu thực tế tại Bảng~\ref{tab:data_dict_summary} (bảng chi tiết từng cột được trình bày ở Phụ lục~A).
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Tổng hợp nhóm trường lõi và tỷ lệ khuyết thiếu thực tế trên toàn tập ($N = 590.540$).}
 \label{tab:data_dict_summary}
-\small
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{L{3.2cm} L{4.5cm} L{2.5cm} L{4.8cm}}
+\tablesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}L{3.1cm} L{4.3cm} L{2.4cm} L{5.6cm}@{}}
 \toprule
 \textbf{Sub-document / Nhóm} & \textbf{Các trường đại diện} & \textbf{Tỷ lệ khuyết (\%)} & \textbf{Đặc điểm \& Phương án sửa} \\
 \midrule
@@ -115,8 +113,7 @@ Gốc (Root) & \texttt{TransactionID}, \texttt{isFraud}, \texttt{TransactionDT},
 \texttt{matches} (\texttt{M*}) & \texttt{M1, M2, M3, M4, M6} & 28,68\% -- 47,66\% & Biến cờ đối khớp chuỗi; điền nhãn \texttt{"missing"} khi vắng mặt. \\
 \texttt{identity} & \texttt{DeviceType}, \texttt{DeviceInfo}, \texttt{id\_12..id\_38} & 75,58\% -- 99,12\% & Chỉ có ở 144.233 docs; chuẩn hóa họ OS/Browser (\texttt{os\_family}, \texttt{browser\_family}) + \texttt{is\_miss\_id30}. \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
 \subsection{Thuật toán Data Repair đa mức (M0--M5) và chấm điểm}
@@ -133,13 +130,13 @@ Gốc (Root) & \texttt{TransactionID}, \texttt{isFraud}, \texttt{TransactionDT},
 
 Chi tiết logic thực thi của hai quy trình cốt lõi được trình bày trong Thuật toán~1 (Bảng~\ref{tab:alg_repair}) và Thuật toán~2 (Bảng~\ref{tab:alg_review}). Đồng thời, Bảng~\ref{tab:dq_rules} ánh xạ đầy đủ sáu chiều chất lượng dữ liệu của Chu và cộng sự \cite{chu2016data} sang từng quy tắc sửa lỗi cụ thể và tiêu chí kiểm chứng định lượng.
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Ánh xạ sáu chiều chất lượng dữ liệu sang quy tắc sửa lỗi M1--M5 và độ đo kiểm chứng.}
 \label{tab:dq_rules}
 \widetablesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{L{2.7cm} L{3.0cm} L{5.3cm} L{4.0cm}}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}L{2.8cm} L{2.9cm} L{5.7cm} L{4.0cm}@{}}
 \toprule
 \textbf{Chiều chất lượng} & \textbf{Cột áp dụng} & \textbf{Quy tắc phát hiện \& Sửa lỗi (M1--M5)} & \textbf{Độ đo kiểm chứng} \\
 \midrule
@@ -150,21 +147,20 @@ Tính đầy đủ (\textit{Completeness}) & 13 biến số lõi, biến phân l
 Tính chính xác (\textit{Accuracy}) & Toàn bộ đặc trưng sau sửa & Đánh giá gián tiếp thông qua năng lực dự báo gian lận và độ hiệu chuẩn xác suất của mô hình học máy. & PR-AUC, ROC-AUC, Brier Score, Ablation M0--M5 \& Bootstrap CI. \\
 Tính kịp thời (\textit{Timeliness}) & \texttt{TransactionDT}, \texttt{reviewed\_at} & Chia tập huấn luyện/kiểm thử theo lát cắt thời gian 80/20 tránh rò rỉ tương lai; ghi dấu UTC ISO-8601 khi kiểm duyệt. & Độ trễ truy vấn Atlas (\texttt{ms}), thông lượng PySpark (\textit{rows/s}). \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Thuật toán 1: Quy trình Data Repair 5 bước có lưu vết trên PySpark.}
 \label{tab:alg_repair}
-\small
-\begin{tabular}{p{14.6cm}}
+\tablesize
+\begin{tabular}{@{}p{16.2cm}@{}}
 \toprule
 \textbf{Đầu vào:} Spark DataFrame $\mathcal{D}_{\text{raw}}$ đọc từ MongoDB Atlas bằng \texttt{RAW\_SCHEMA}. \\
 \textbf{Đầu ra:} DataFrame sạch $\mathcal{D}_{\text{rep}}$ kèm \texttt{missing\_count}, \texttt{repair\_flags} và 5 cờ \texttt{is\_miss\_*}. \\
 \midrule
-\begin{minipage}[t]{14.2cm}
+\begin{minipage}[t]{15.9cm}
 \raggedright
 \begin{enumerate}
   \item \textbf{Chuẩn hóa NaN \& Ghi nhận khuyết:} Với mọi cột số $c \in \mathcal{C}_{\text{num}} \cup \{\text{TransactionAmt}\}$, chuyển \texttt{isnan(c)} $\rightarrow$ \texttt{NULL}; tính các cờ \texttt{is\_miss\_*} và \texttt{missing\_count}.
@@ -178,17 +174,17 @@ Tính kịp thời (\textit{Timeliness}) & \texttt{TransactionDT}, \texttt{revie
 \end{tabular}
 \end{table}
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Thuật toán 2: Quy trình xác thực và cập nhật kiểm duyệt ngoại lệ trong FastAPI.}
 \label{tab:alg_review}
-\small
-\begin{tabular}{p{14.6cm}}
+\tablesize
+\begin{tabular}{@{}p{16.2cm}@{}}
 \toprule
 \textbf{Đầu vào:} Mã \texttt{transaction\_id} và đối tượng \texttt{ReviewRequest(new\_status, reviewer, note)}. \\
 \textbf{Đầu ra:} Phản hồi HTTP 200 OK hoặc ngoại lệ HTTP 422 / 404; nhật ký mới trong \texttt{review\_audit\_logs}. \\
 \midrule
-\begin{minipage}[t]{14.2cm}
+\begin{minipage}[t]{15.9cm}
 \raggedright
 \begin{enumerate}
   \item Pydantic kiểm tra \texttt{new\_status} thuộc tập hợp lệ \{\texttt{confirmed\_fraud}, \texttt{false\_positive}, \texttt{needs\_review}\} và độ dài trường \texttt{reviewer}, \texttt{note}; nếu vi phạm trả ngay mã lỗi \textbf{HTTP 422}.
@@ -213,13 +209,13 @@ Hệ thống Prototype được xây dựng thành \textbf{10 REST API endpoints
   \item \textbf{Tab 5 -- Phân tích theo ProductCD \& Nhật ký kiểm toán:} Gọi \path{/api/v1/stats/by-product} và \path{/api/v1/audit-logs} để theo dõi phân bố rủi ro theo nhóm sản phẩm kèm biểu đồ Altair và lịch sử thao tác kiểm duyệt theo thời gian thực.
 \end{itemize}
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Đặc tả đầy đủ 10 REST API endpoints của FastAPI v2 Prototype.}
 \label{tab:api_endpoints}
 \widetablesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{L{1.7cm} L{6.2cm} L{2.4cm} L{4.8cm}}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}L{1.5cm} L{5.4cm} L{2.4cm} L{6.2cm}@{}}
 \toprule
 \textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Mã trả về} & \textbf{Chức năng \& Dữ liệu trả về} \\
 \midrule
@@ -234,8 +230,7 @@ Hệ thống Prototype được xây dựng thành \textbf{10 REST API endpoints
 \texttt{GET} & \path{/api/v1/analytics/thresholds} & 200 & Phục vụ 35 mốc ngưỡng từ \texttt{threshold\_data.json} cho mô phỏng chi phí. \\
 \texttt{POST} & \path{/api/v1/sandbox/repair-and-score} & 200 / 422 & Thực thi trực tiếp 5 bước Data Repair, chấm điểm rủi ro theo 3 ngưỡng và tìm 5 GD tương tự. \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
 \subsubsection{Đặc tả hợp đồng dữ liệu JSON và xử lý ngoại lệ}
@@ -267,13 +262,13 @@ Nhằm bảo vệ ranh giới tin cậy giữa giao diện Streamlit, API FastAP
   \item \textbf{Kiểm tra sức khỏe và cách ly lỗi kết nối:} Hàm phụ thuộc \texttt{get\_db()} kiểm tra biến môi trường và khả năng kết nối trước khi phục vụ truy vấn; lỗi cấu hình hoặc đứt kết nối được trả về mã \textbf{HTTP 503} rõ ràng thay vì rò rỉ ngăn xếp lỗi nội bộ (\textit{stack trace}).
 \end{enumerate}
 
-\begin{table}[htbp]
+\begin{table}[!htb]
 \centering
 \caption{Bảng mã trạng thái HTTP, điều kiện kích hoạt và cơ chế phòng vệ trên FastAPI Prototype.}
 \label{tab:api_errors}
 \widetablesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{c L{4.2cm} L{5.0cm} L{4.4cm}}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}L{2.8cm} L{4.1cm} L{4.4cm} L{4.2cm}@{}}
 \toprule
 \textbf{Mã HTTP} & \textbf{Tình huống kích hoạt} & \textbf{Cơ chế phát hiện / Xác thực} & \textbf{Hành vi phản hồi an toàn} \\
 \midrule
@@ -283,8 +278,7 @@ Nhằm bảo vệ ranh giới tin cậy giữa giao diện Streamlit, API FastAP
 \texttt{422 Unprocessable} & \texttt{new\_status}, \texttt{product\_cd}, \texttt{sort\_by} sai tập hợp lệ, \texttt{min\_risk} ngoài $[0,1]$. & Xác thực lược đồ Pydantic v2 và Query constraints. & Từ chối ngay ở tầng biên API trước khi chạm cơ sở dữ liệu. \\
 \texttt{503 Unavailable} & Thiếu \texttt{MONGODB\_URI} hoặc cụm Atlas tạm ngưng kết nối. & Kiểm tra cấu hình môi trường và trình bắt toàn cục \texttt{PyMongoError}. & Thông báo lỗi dịch vụ ngắn gọn, không lộ chuỗi kết nối/mật khẩu. \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
 
 \section{CÁC ĐỘ ĐO ĐÁNH GIÁ}
