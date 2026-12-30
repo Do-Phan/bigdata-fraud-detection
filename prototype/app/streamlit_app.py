@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -52,10 +53,43 @@ PRODUCT_CD_LABELS: dict[str, str] = {
 
 REVIEW_STATUS_LABELS: dict[str, str] = {
     "ALL": "Tất cả trạng thái",
-    "pending": "Chờ kiểm duyệt (pending)",
+    "pending": "Chờ duyệt (pending)",
     "confirmed_fraud": "Xác nhận gian lận (confirmed_fraud)",
     "false_positive": "Cảnh báo nhầm (false_positive)",
-    "needs_review": "Cần rà soát thêm (needs_review)",
+    "needs_review": "Cần xác minh (needs_review)",
+}
+
+REVIEW_STATUS_SHORT: dict[str, str] = {
+    "pending": "Chờ duyệt",
+    "confirmed_fraud": "Xác nhận gian lận",
+    "false_positive": "Cảnh báo nhầm",
+    "needs_review": "Cần xác minh",
+}
+
+RISK_LEVEL_SHORT: dict[str, str] = {
+    "high": "Cao (High)",
+    "medium": "Trung bình (Medium)",
+    "low": "Thấp (Low)",
+}
+
+DIFF_FIELD_LABELS: dict[str, str] = {
+    "TransactionAmt": "TransactionAmt (Giá trị USD)",
+    "ProductCD": "ProductCD (Nhóm sản phẩm)",
+    "card1": "card1 (Mã thẻ chính)",
+    "card2": "card2 (Mã ngân hàng)",
+    "card3": "card3 (Mã quốc gia thẻ)",
+    "card4": "card4 (Mạng thẻ)",
+    "card5": "card5 (Mã phụ thẻ)",
+    "card6": "card6 (Loại thẻ)",
+    "addr1": "addr1 (Vùng địa chỉ)",
+    "dist1": "dist1 (Khoảng cách địa lý)",
+    "P_emaildomain": "P_emaildomain (Email người mua)",
+    "DeviceType": "DeviceType (Loại thiết bị)",
+    "id_30 -> os_family": "id_30 -> os_family (Hệ điều hành)",
+    "id_31 -> browser_family": "id_31 -> browser_family (Trình duyệt)",
+    "D1": "D1 (Độ lệch thời gian D1)",
+    "D10": "D10 (Độ lệch thời gian D10)",
+    "D15": "D15 (Ngày từ GD trước)",
 }
 
 SORT_FIELD_LABELS: dict[str, str] = {
@@ -145,12 +179,12 @@ GALLERY_GROUPS: dict[str, list[tuple[str, str]]] = {
 }
 
 FLAG_LABELS: dict[str, tuple[str, str]] = {
-    "fix_invalid_amt": ("Bước M2: Sửa TransactionAmt <= 0 về trung vị nhóm", "#B91C1C"),
-    "fix_negative_delta": ("Bước M2: Sửa độ lệch thời gian D* âm về 0", "#B91C1C"),
-    "clip_amt": ("Bước M2: Cắt biên P99.9 cho giá trị giao dịch ngoại lệ", "#B45309"),
-    "norm_os": ("Bước M1: Gom họ hệ điều hành từ id_30", "#1E40AF"),
-    "norm_browser": ("Bước M1: Gom họ trình duyệt từ id_31", "#1E40AF"),
-    "group_impute": ("Bước M3: Điền khuyết trung vị theo nhóm (ProductCD, card4)", "#0F766E"),
+    "fix_invalid_amt": ("Sửa số tiền <= 0", "Bước M2: Sửa TransactionAmt <= 0 về trung vị nhóm"),
+    "fix_negative_delta": ("Sửa D* âm về 0", "Bước M2: Sửa độ lệch thời gian D* âm về 0"),
+    "clip_amt": ("Cắt trần P99.9", "Bước M2: Cắt biên phân vị P99.9 cho giá trị giao dịch ngoại lệ"),
+    "norm_os": ("Chuẩn hóa hệ điều hành", "Bước M1: Gom họ hệ điều hành từ id_30"),
+    "norm_browser": ("Chuẩn hóa trình duyệt", "Bước M1: Gom họ trình duyệt từ id_31"),
+    "group_impute": ("Điền trung vị theo nhóm", "Bước M3: Điền khuyết trung vị theo nhóm (ProductCD, card4)"),
 }
 
 SANDBOX_PRESETS: dict[str, dict[str, Any]] = {
@@ -821,12 +855,50 @@ def flags_badges_html(flags: list[str] | None) -> str:
         return '<span class="badge badge-neutral">Không kích hoạt cờ sửa lỗi</span>'
     parts: list[str] = []
     for flag in flags:
-        desc, _ = FLAG_LABELS.get(str(flag), (str(flag), "#1E3A8A"))
+        code = str(flag)
+        short_vi, desc = FLAG_LABELS.get(code, (code, code))
+        label = f"{short_vi} ({code})" if short_vi != code else code
         parts.append(
             f'<span class="badge badge-flag" title="{html.escape(desc)}">'
-            f"{html.escape(str(flag))}</span>"
+            f"{html.escape(label)}</span>"
         )
     return "".join(parts)
+
+
+def translate_repair_rule(rule: str) -> str:
+    """Dịch mã quy tắc Data Repair từ backend sang giải thích tiếng Việt dễ hiểu."""
+    raw = (rule or "").strip()
+    if not raw or raw == "unchanged":
+        return "Giữ nguyên"
+    if raw == "group_impute(global)":
+        return "Điền trung vị toàn cục (fallback)"
+    if raw.startswith("group_impute"):
+        suffix = raw[len("group_impute"):].strip()
+        return f"Điền trung vị theo nhóm {suffix}".strip()
+    if raw.startswith("clip_amt"):
+        suffix = raw[len("clip_amt"):].strip()
+        return f"Cắt trần ngoại lệ P99.9 {suffix}".strip()
+    exact_map = {
+        "norm_os": "Chuẩn hóa họ hệ điều hành",
+        "norm_browser": "Chuẩn hóa họ trình duyệt",
+        "canonicalize_email": "Chuẩn hóa tên miền email",
+        "norm_email": "Chuẩn hóa tên miền email",
+        "fix_invalid_amt": "Sửa số tiền <= 0 về trung vị",
+        "fix_negative_delta": "Sửa độ lệch âm về 0",
+        "fill_categorical": "Gán nhãn missing",
+        "missing_label": "Gán nhãn missing",
+        "repaired": "Đã làm sạch dữ liệu",
+    }
+    return exact_map.get(raw, raw)
+
+
+def _format_api_error(exc: Exception) -> str:
+    if isinstance(exc, (requests.exceptions.ReadTimeout, requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError)):
+        return (
+            "Máy chủ API đang khởi động lại (cold start 30–60 giây trên Render Free) "
+            "hoặc tạm thời chưa phản hồi. Vui lòng nhấn 'Làm mới dữ liệu' ở thanh bên trái sau ít giây."
+        )
+    return str(exc)
 
 
 def _fmt_val(val: Any) -> str:
@@ -843,7 +915,10 @@ def _parse_optional_float(raw: str) -> float | None:
     text = (raw or "").strip()
     if not text:
         return None
-    return float(text)
+    val = float(text)
+    if not math.isfinite(val):
+        raise ValueError("Non-finite number")
+    return val
 
 
 def style_diff_dataframe(df_show: pd.DataFrame) -> Any:
@@ -1042,12 +1117,12 @@ def build_diff_dataframe(compare_payload: dict[str, Any]) -> tuple[pd.DataFrame,
             before = entry.get("raw_value", entry.get("raw", entry.get("before")))
             after = entry.get("repaired_value", entry.get("repaired", entry.get("after")))
             is_changed = bool(entry.get("changed", field in changed_fields or before != after))
-            rule = str(entry.get("rule") or ("unchanged" if not is_changed else "repaired"))
+            rule_raw = str(entry.get("rule") or ("unchanged" if not is_changed else "repaired"))
             rows.append({
-                "Trường dữ liệu": field,
+                "Trường dữ liệu": DIFF_FIELD_LABELS.get(field, field),
                 "Trước Repair (Raw)": _fmt_val(before),
                 "Sau Repair (Repaired)": _fmt_val(after),
-                "Quy tắc Repair": rule,
+                "Quy tắc Repair": translate_repair_rule(rule_raw),
                 "Trạng thái": "Đã sửa" if is_changed else "Giữ nguyên",
                 "_changed": is_changed,
             })
@@ -1079,10 +1154,10 @@ def build_diff_dataframe(compare_payload: dict[str, Any]) -> tuple[pd.DataFrame,
         a_val = rep_flat.get(k)
         is_changed = (k in changed_fields) or (_fmt_val(b_val) != _fmt_val(a_val))
         rows.append({
-            "Trường dữ liệu": k,
+            "Trường dữ liệu": DIFF_FIELD_LABELS.get(k, k),
             "Trước Repair (Raw)": _fmt_val(b_val),
             "Sau Repair (Repaired)": _fmt_val(a_val),
-            "Quy tắc Repair": "repaired" if is_changed else "unchanged",
+            "Quy tắc Repair": translate_repair_rule("repaired" if is_changed else "unchanged"),
             "Trạng thái": "Đã sửa" if is_changed else "Giữ nguyên",
             "_changed": is_changed,
         })
@@ -1293,7 +1368,7 @@ with tab1:
             unsafe_allow_html=True,
         )
     except Exception as exc:
-        st.warning(f"Chưa tải được chỉ số tổng quan từ FastAPI ({API_BASE_URL}): {exc}")
+        st.warning(f"Chưa tải được chỉ số tổng quan từ FastAPI: {_format_api_error(exc)}")
 
     st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
     render_section_header(
@@ -1314,7 +1389,7 @@ with tab1:
         else:
             st.info("Chưa có dữ liệu thống kê theo ProductCD.")
     except Exception as exc:
-        st.warning(f"Chưa tải được biểu đồ ProductCD từ API: {exc}")
+        st.warning(f"Chưa tải được biểu đồ ProductCD từ API: {_format_api_error(exc)}")
 
     st.divider()
     render_section_header(
@@ -1407,10 +1482,10 @@ with tab2:
     tx_id_filter: int | None = None
     tx_id_error = False
     if tx_id_raw.strip():
-        if tx_id_raw.strip().isdigit():
+        if tx_id_raw.strip().isdigit() and int(tx_id_raw.strip()) >= 1:
             tx_id_filter = int(tx_id_raw.strip())
         else:
-            st.error("Mã TransactionID phải là số nguyên dương (ví dụ: 3128430).")
+            st.error("Mã TransactionID phải là số nguyên dương >= 1 (ví dụ: 3128430).")
             tx_id_error = True
 
     filter_sig = (min_risk, product_cd, review_status, sort_by, sort_dir, tx_id_filter, page_size)
@@ -1436,6 +1511,7 @@ with tab2:
             items = payload.get("items", [])
             total_pages = max(1, (total_found + int(page_size) - 1) // int(page_size))
             cur_page = min(int(st.session_state["tx_page"]), total_pages - 1)
+            st.session_state["tx_page"] = cur_page
 
             start_row = skip + 1 if items else 0
             end_row = skip + len(items)
@@ -1463,20 +1539,40 @@ with tab2:
                 ]
                 df_tx = df_tx[ordered_cols]
 
+                df_display = df_tx.copy()
+                if "review_status" in df_display.columns:
+                    df_display["review_status"] = df_display["review_status"].map(
+                        lambda x: REVIEW_STATUS_SHORT.get(str(x), str(x))
+                    )
+                if "risk_level" in df_display.columns:
+                    df_display["risk_level"] = df_display["risk_level"].map(
+                        lambda x: RISK_LEVEL_SHORT.get(str(x).lower(), str(x))
+                    )
+                if "isFraud" in df_display.columns:
+                    df_display["isFraud"] = df_display["isFraud"].map(
+                        lambda x: "Gian lận (1)" if x == 1 else ("Hợp lệ (0)" if x == 0 else _fmt_val(x))
+                    )
+                if "repair_flags" in df_display.columns:
+                    df_display["repair_flags"] = df_display["repair_flags"].map(
+                        lambda fl: ", ".join(FLAG_LABELS.get(str(f), (str(f), ""))[0] for f in fl)
+                        if isinstance(fl, list) and fl
+                        else "Không có"
+                    )
+
                 tx_rename_map = {
                     "TransactionID": "Mã GD",
                     "ProductCD": "Nhóm SP",
                     "TransactionAmt": "Giá trị (USD)",
-                    "fraud_score": "Điểm rủi ro",
+                    "fraud_score": "Điểm gian lận",
                     "risk_level": "Mức rủi ro",
-                    "missing_count": "Trường thiếu",
-                    "repair_flags": "Cờ Data Repair",
+                    "missing_count": "Số trường thiếu",
+                    "repair_flags": "Cờ sửa dữ liệu",
                     "review_status": "Trạng thái duyệt",
                     "TransactionDT": "Mốc thời gian",
                     "isFraud": "Nhãn gốc",
                 }
                 with st.container(border=True):
-                    st.dataframe(df_tx.rename(columns=tx_rename_map), width="stretch", hide_index=True)
+                    st.dataframe(df_display.rename(columns=tx_rename_map), width="stretch", hide_index=True)
 
                 p_prev, p_info, p_next, d_csv, d_json = st.columns([0.9, 1.1, 0.9, 1.1, 1.1])
                 if p_prev.button("Trang trước", disabled=(cur_page <= 0), width="stretch"):
@@ -1520,7 +1616,8 @@ with tab2:
                         int(r["TransactionID"]): (
                             f"#{r['TransactionID']} · Nhóm {r.get('ProductCD', '?')} · "
                             f"{_fmt_val(r.get('TransactionAmt'))} USD · "
-                            f"Điểm rủi ro = {float(r.get('fraud_score', 0)):.4f} ({r.get('risk_level', '?')})"
+                            f"Điểm gian lận = {float(r.get('fraud_score', 0)):.4f} "
+                            f"({RISK_LEVEL_SHORT.get(str(r.get('risk_level', '')).lower(), str(r.get('risk_level', '?')))})"
                         )
                         for r in items
                         if "TransactionID" in r
@@ -1547,7 +1644,7 @@ with tab2:
             else:
                 st.info("Không có giao dịch nào khớp điều kiện lọc hiện tại.")
         except Exception as exc:
-            st.error(f"Lỗi truy vấn danh sách giao dịch: {exc}")
+            st.error(f"Lỗi truy vấn danh sách giao dịch: {_format_api_error(exc)}")
 
 
 # ===========================================================================
@@ -1586,7 +1683,7 @@ with tab3:
     try:
         compare_data, compare_mode = fetch_transaction_compare(API_BASE_URL, active_tx_id)
     except Exception as exc:
-        st.error(f"Lỗi gọi API đối chiếu cho TransactionID={active_tx_id}: {exc}")
+        st.error(f"Lỗi gọi API đối chiếu cho TransactionID={active_tx_id}: {_format_api_error(exc)}")
 
     if compare_mode == "not_found" or compare_data is None:
         st.warning(f"Không tìm thấy TransactionID={active_tx_id} trên MongoDB Atlas.")
@@ -1626,7 +1723,12 @@ with tab3:
             unsafe_allow_html=True,
         )
         m4.markdown(
-            render_kpi_card("Cờ Repair kích hoạt", f"{len(flags)}", f"Trạng thái: {rev_status}", "#475569"),
+            render_kpi_card(
+                "Cờ Repair kích hoạt",
+                f"{len(flags)}",
+                f"Trạng thái: {REVIEW_STATUS_SHORT.get(rev_status, rev_status)}",
+                "#475569",
+            ),
             unsafe_allow_html=True,
         )
 
@@ -1719,12 +1821,14 @@ with tab3:
                         r_patch.raise_for_status()
                         res = r_patch.json()
                         st.cache_data.clear()
+                        prev_vi = REVIEW_STATUS_SHORT.get(str(res.get("previous_status")), str(res.get("previous_status")))
+                        new_vi = REVIEW_STATUS_SHORT.get(str(res.get("new_status")), str(res.get("new_status")))
                         st.success(
                             f"Đã cập nhật TransactionID={active_tx_id}: "
-                            f"{res.get('previous_status')} -> {res.get('new_status')} và ghi vào review_audit_logs."
+                            f"{prev_vi} -> {new_vi} và ghi vào review_audit_logs."
                         )
                 except Exception as exc:
-                    st.error(f"Lỗi gửi kết quả kiểm duyệt: {exc}")
+                    st.error(f"Lỗi gửi kết quả kiểm duyệt: {_format_api_error(exc)}")
 
 
 # ===========================================================================
@@ -1886,9 +1990,9 @@ with tab4:
             r_sb.raise_for_status()
             st.session_state["sandbox_result"] = r_sb.json()
         except ValueError:
-            st.error("Các ô số (card2, addr1, dist1, D15) phải là giá trị số hợp lệ hoặc để trống.")
+            st.error("Các ô số (card2, addr1, dist1, D15) phải là số thực hữu hạn hợp lệ hoặc để trống.")
         except Exception as exc:
-            st.warning(f"Chưa gọi được endpoint Sandbox ({API_BASE_URL}/api/v1/sandbox/repair-and-score): {exc}")
+            st.warning(f"Chưa gọi được endpoint Sandbox: {_format_api_error(exc)}")
 
     sb_res = st.session_state.get("sandbox_result")
     if isinstance(sb_res, dict):
@@ -1908,7 +2012,7 @@ with tab4:
             render_kpi_card(
                 "Điểm rủi ro ước lượng",
                 f"{est_score:.4f}",
-                f"Phân mức: {sb_risk.upper()}",
+                f"Phân mức: {RISK_LEVEL_SHORT.get(sb_risk.lower(), sb_risk.upper())}",
                 "#B91C1C" if est_score >= 0.5 else ("#B45309" if est_score >= 0.2 else "#065F46"),
             ),
             unsafe_allow_html=True,
@@ -1995,19 +2099,32 @@ with tab4:
             )
             sim_tx = sb_res.get("similar_transactions") or []
             if sim_tx:
+                df_sim = pd.DataFrame(sim_tx).copy()
+                if "risk_level" in df_sim.columns:
+                    df_sim["risk_level"] = df_sim["risk_level"].map(
+                        lambda x: RISK_LEVEL_SHORT.get(str(x).lower(), str(x))
+                    )
+                if "review_status" in df_sim.columns:
+                    df_sim["review_status"] = df_sim["review_status"].map(
+                        lambda x: REVIEW_STATUS_SHORT.get(str(x), str(x))
+                    )
+                if "DeviceType" in df_sim.columns:
+                    df_sim["DeviceType"] = df_sim["DeviceType"].map(
+                        lambda x: DEVICE_TYPE_LABELS.get(str(x), str(x))
+                    )
                 sim_rename = {
                     "TransactionID": "Mã GD",
                     "ProductCD": "Nhóm SP",
                     "TransactionAmt": "Giá trị (USD)",
                     "DeviceType": "Thiết bị",
                     "os_family": "Họ OS",
-                    "missing_count": "Khuyết",
-                    "fraud_score": "Điểm rủi ro",
+                    "missing_count": "Số trường thiếu",
+                    "fraud_score": "Điểm gian lận",
                     "risk_level": "Mức rủi ro",
-                    "review_status": "Trạng thái",
+                    "review_status": "Trạng thái duyệt",
                 }
                 st.dataframe(
-                    pd.DataFrame(sim_tx).rename(columns=sim_rename),
+                    df_sim.rename(columns=sim_rename),
                     width="stretch",
                     hide_index=True,
                     height=330,
@@ -2080,7 +2197,7 @@ with tab4:
         else:
             st.info("Chưa có dữ liệu bảng ngưỡng chi phí từ API.")
     except Exception as exc:
-        st.warning(f"Chưa tải được dữ liệu tối ưu ngưỡng (/api/v1/analytics/thresholds): {exc}")
+        st.warning(f"Chưa tải được dữ liệu tối ưu ngưỡng (/api/v1/analytics/thresholds): {_format_api_error(exc)}")
 
 
 # ===========================================================================
@@ -2102,18 +2219,9 @@ with tab5:
                 df_prod["high_risk_rate_pct"] = (
                     df_prod["high_risk_count"] / df_prod["count"].replace(0, 1) * 100.0
                 ).round(2)
-            display_cols = [
-                c
-                for c in [
-                    "ProductCD",
-                    "count",
-                    "high_risk_count",
-                    "high_risk_rate_pct",
-                    "avg_fraud_score",
-                    "avg_missing_count",
-                ]
-                if c in df_prod.columns
-            ]
+            df_prod["product_label"] = df_prod["ProductCD"].map(
+                lambda x: PRODUCT_CD_LABELS.get(str(x), str(x))
+            )
 
             chart_missing = (
                 alt.Chart(df_prod)
@@ -2122,9 +2230,9 @@ with tab5:
                     x=alt.X("avg_missing_count:Q", title="Số trường thiếu trung bình (avg_missing_count)"),
                     y=alt.Y("avg_fraud_score:Q", title="Điểm gian lận trung bình (avg_fraud_score)"),
                     size=alt.Size("count:Q", title="Tổng giao dịch", scale=alt.Scale(range=[120, 950])),
-                    color=alt.Color("ProductCD:N", title="ProductCD"),
+                    color=alt.Color("ProductCD:N", title="Nhóm SP"),
                     tooltip=[
-                        alt.Tooltip("ProductCD:N", title="ProductCD"),
+                        alt.Tooltip("product_label:N", title="Nhóm sản phẩm"),
                         alt.Tooltip("count:Q", title="Tổng GD", format=","),
                         alt.Tooltip("high_risk_count:Q", title="GD High Risk", format=","),
                         alt.Tooltip("high_risk_rate_pct:Q", title="Tỷ lệ High Risk (%)", format=".2f"),
@@ -2134,13 +2242,25 @@ with tab5:
                 )
                 .properties(height=300, title="Tương quan Mức độ thiếu dữ liệu & Điểm gian lận theo ProductCD")
             )
-            a_left, a_right = st.columns([1.25, 1.0])
+            a_left, a_right = st.columns([1.15, 1.1])
             with a_left.container(border=True):
                 st.altair_chart(chart_missing, width="stretch")
             with a_right.container(border=True):
+                prod_table_cols = [
+                    c
+                    for c in [
+                        "product_label",
+                        "count",
+                        "high_risk_count",
+                        "high_risk_rate_pct",
+                        "avg_fraud_score",
+                        "avg_missing_count",
+                    ]
+                    if c in df_prod.columns
+                ]
                 st.dataframe(
-                    df_prod[display_cols].rename(columns={
-                        "ProductCD": "Nhóm SP",
+                    df_prod[prod_table_cols].rename(columns={
+                        "product_label": "Nhóm sản phẩm",
                         "count": "Tổng GD",
                         "high_risk_count": "GD Rủi ro cao",
                         "high_risk_rate_pct": "Tỷ lệ High (%)",
@@ -2154,7 +2274,7 @@ with tab5:
         else:
             st.info("Chưa có dữ liệu thống kê theo ProductCD.")
     except Exception as exc:
-        st.warning(f"Chưa tải được thống kê ProductCD: {exc}")
+        st.warning(f"Chưa tải được thống kê ProductCD: {_format_api_error(exc)}")
 
     st.divider()
     render_section_header(
@@ -2179,17 +2299,23 @@ with tab5:
                 mime="text/csv",
                 width="stretch",
             )
+            df_logs_display = df_logs.copy()
+            for st_col in ("previous_status", "new_status"):
+                if st_col in df_logs_display.columns:
+                    df_logs_display[st_col] = df_logs_display[st_col].map(
+                        lambda x: REVIEW_STATUS_SHORT.get(str(x), str(x))
+                    )
             log_rename = {
                 "TransactionID": "Mã GD",
                 "previous_status": "Trạng thái cũ",
                 "new_status": "Trạng thái mới",
-                "reviewer": "Chuyên viên",
-                "note": "Ghi chú nghiệp vụ",
-                "updated_at": "Thời điểm cập nhật (UTC)",
+                "reviewer": "Người duyệt",
+                "note": "Ghi chú",
+                "updated_at": "Thời điểm (UTC)",
             }
             with st.container(border=True):
-                st.dataframe(df_logs.rename(columns=log_rename), width="stretch", hide_index=True)
+                st.dataframe(df_logs_display.rename(columns=log_rename), width="stretch", hide_index=True)
         else:
             st.info("Chưa có thao tác kiểm duyệt nào trong review_audit_logs.")
     except Exception as exc:
-        st.warning(f"Chưa tải được nhật ký kiểm toán: {exc}")
+        st.warning(f"Chưa tải được nhật ký kiểm toán: {_format_api_error(exc)}")

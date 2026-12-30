@@ -42,7 +42,7 @@ BigData/
 │   ├── requirements.txt
 │   ├── api/main.py                              # FastAPI REST backend (10 endpoints: CRUD, compare, sandbox, analytics)
 │   ├── app/streamlit_app.py                     # Giao diện Streamlit Pro 5 tab (Altair, diff trước/sau, sandbox)
-│   └── tests/test_api.py                        # Bộ kiểm thử tự động pytest (dùng FakeDB độc lập mạng)
+│   └── tests/test_api.py                        # Bộ kiểm thử tự động 16 unit tests (pytest, FakeDB độc lập mạng)
 └── report/                                      # Mã nguồn báo cáo LaTeX chuẩn HUFLIT (XeLaTeX + BibTeX IEEE)
     ├── main.tex, metadata.tex, bia.tex, nhanxet.tex, camdoan.tex, camon.tex, tomtat.tex, viettat.tex
     ├── chuong1.tex ... chuong5.tex, sequence_diagrams.tex, phuluc.tex, references.bib

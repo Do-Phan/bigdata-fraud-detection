@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
@@ -45,6 +45,11 @@ class ReviewRequest(BaseModel):
     new_status: ReviewStatus
     reviewer: str = Field(default="analyst_01", min_length=1, max_length=64)
     note: str = Field(default="", max_length=500)
+
+    @field_validator("reviewer", "note", mode="before")
+    @classmethod
+    def _strip_text(cls, v: Any) -> Any:
+        return v.strip() if isinstance(v, str) else v
 
 
 class SandboxTransactionRequest(BaseModel):
@@ -270,7 +275,7 @@ def list_transactions(
     direction = -1 if sort_dir == "desc" else 1
     col = db["repaired_transactions"]
     total = col.count_documents(query)
-    cursor = col.find(query).sort(sort_by, direction).skip(skip).limit(limit)
+    cursor = col.find(query).sort([(sort_by, direction), ("TransactionID", 1)]).skip(skip).limit(limit)
     items = [_strip_object_id(doc) for doc in cursor]
     return {"total": total, "skip": skip, "limit": limit, "items": items}
 
@@ -360,7 +365,7 @@ def list_audit_logs(
     col = db["review_audit_logs"]
     query: dict[str, Any] = {"TransactionID": tx_id} if tx_id is not None else {}
     total = col.count_documents(query)
-    cursor = col.find(query).sort("updated_at", -1).skip(skip).limit(limit)
+    cursor = col.find(query).sort([("updated_at", -1), ("TransactionID", 1)]).skip(skip).limit(limit)
     items = [_strip_object_id(doc) for doc in cursor]
     return {"total": total, "skip": skip, "limit": limit, "items": items}
 
@@ -384,12 +389,41 @@ def sandbox_repair_and_score(
         try:
             prod = result["repaired_output"]["ProductCD"]
             target_score = float(result["estimated_risk_score"])
-            query: dict[str, Any] = {"ProductCD": prod} if prod != "missing" else {}
-            candidates = list(
-                db["repaired_transactions"].find(query).sort("fraud_score", -1).limit(50)
-            )
+            rep_amt = float(result["repaired_output"]["TransactionAmt"])
+            col = db["repaired_transactions"]
+
+            def _fetch_window(base_q: dict[str, Any]) -> list[dict[str, Any]]:
+                below = list(
+                    col.find({**base_q, "fraud_score": {"$lte": target_score}})
+                    .sort([("fraud_score", -1), ("TransactionID", 1)])
+                    .limit(10)
+                )
+                above = list(
+                    col.find({**base_q, "fraud_score": {"$gte": target_score}})
+                    .sort([("fraud_score", 1), ("TransactionID", 1)])
+                    .limit(10)
+                )
+                seen: set[Any] = set()
+                merged: list[dict[str, Any]] = []
+                for doc in below + above:
+                    tid = doc.get("TransactionID")
+                    if tid not in seen:
+                        seen.add(tid)
+                        merged.append(doc)
+                return merged
+
+            base_query: dict[str, Any] = {"ProductCD": prod} if prod != "missing" else {}
+            candidates = _fetch_window(base_query)
+            if len(candidates) < 5 and base_query:
+                extra = _fetch_window({})
+                seen_ids = {d.get("TransactionID") for d in candidates}
+                candidates.extend(d for d in extra if d.get("TransactionID") not in seen_ids)
+
             candidates.sort(
-                key=lambda d: abs(float(d.get("fraud_score", 0.0)) - target_score)
+                key=lambda d: (
+                    abs(float(d.get("fraud_score", 0.0)) - target_score),
+                    abs(float(d.get("TransactionAmt", 0.0)) - rep_amt),
+                )
             )
             similar = [
                 {
